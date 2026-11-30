@@ -231,36 +231,40 @@ class _AuthGateState extends State<AuthGate> {
   bool _isChecking = true;
   bool _isLoggedIn = false;
   bool _isGuest = false;
+  bool _splashDone = false;
 
   @override
   void initState() {
     super.initState();
-    _checkAuth();
+    _checkAuthAndWait();
   }
 
-  Future<void> _checkAuth() async {
+  Future<void> _checkAuthAndWait() async {
+    // Wait for splash audio to complete (minimum 2.5 seconds)
+    final splashFuture = Future.delayed(const Duration(milliseconds: 2500));
+    
     final prefs = await SharedPreferences.getInstance();
     final guestMode = prefs.getBool('is_guest') ?? false;
     
+    bool hasSession = false;
     try {
       final session = Supabase.instance.client.auth.currentSession;
       if (session != null) {
-        setState(() {
-          _isLoggedIn = true;
-          _isChecking = false;
-        });
-        return;
+        hasSession = true;
       }
     } catch (_) {}
 
-    if (guestMode) {
-      setState(() {
-        _isGuest = true;
-        _isChecking = false;
-      });
-    } else {
-      setState(() => _isChecking = false);
-    }
+    // Wait for both auth check and splash audio
+    await splashFuture;
+
+    if (!mounted) return;
+    
+    setState(() {
+      _isLoggedIn = hasSession;
+      _isGuest = !hasSession && guestMode;
+      _isChecking = false;
+      _splashDone = true;
+    });
   }
 
   @override
@@ -295,20 +299,20 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 2500),
       vsync: this,
     );
 
     _scaleAnimation = Tween<double>(begin: 0.3, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.6, curve: Curves.elasticOut)),
+      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.5, curve: Curves.elasticOut)),
     );
 
     _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.5, curve: Curves.easeOut)),
+      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.4, curve: Curves.easeOut)),
     );
 
     _rotationAnimation = Tween<double>(begin: -0.3, end: 0.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.6, curve: Curves.elasticOut)),
+      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.5, curve: Curves.elasticOut)),
     );
 
     _controller.forward();
