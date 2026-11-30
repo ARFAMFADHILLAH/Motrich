@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
+import 'package:animations/animations.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase_auth;
 
@@ -259,7 +261,7 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     if (_isChecking) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const SplashScreen();
     }
 
     if (_isLoggedIn || _isGuest) {
@@ -267,6 +269,116 @@ class _AuthGateState extends State<AuthGate> {
     }
 
     return const WelcomeScreen();
+  }
+}
+
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+  late Animation<double> _fadeAnimation;
+  late Animation<double> _rotationAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 1800),
+      vsync: this,
+    );
+
+    _scaleAnimation = Tween<double>(begin: 0.3, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.6, curve: Curves.elasticOut)),
+    );
+
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.5, curve: Curves.easeOut)),
+    );
+
+    _rotationAnimation = Tween<double>(begin: -0.3, end: 0.0).animate(
+      CurvedAnimation(parent: _controller, curve: const Interval(0.0, 0.6, curve: Curves.elasticOut)),
+    );
+
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF121212) : Colors.grey.shade100,
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            return Transform.rotate(
+              angle: _rotationAnimation.value,
+              child: FadeTransition(
+                opacity: _fadeAnimation,
+                child: ScaleTransition(
+                  scale: _scaleAnimation,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Animated Wallet Icon with Lottie fallback
+                      Container(
+                        width: 120,
+                        height: 120,
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade700,
+                          borderRadius: BorderRadius.circular(30),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.blue.withValues(alpha: 0.4),
+                              blurRadius: 30,
+                              spreadRadius: 5,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.account_balance_wallet,
+                          size: 60,
+                          color: Colors.white,
+                        ),
+                      ).animate().scale(duration: 800.ms, curve: Curves.elasticOut).fadeIn(duration: 600.ms),
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Motrich',
+                        style: TextStyle(
+                          fontSize: 36,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2,
+                        ),
+                      ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.3, duration: 600.ms),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Kelola Keuangan Cerdas',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                        ),
+                      ).animate().fadeIn(duration: 600.ms, delay: 200.ms).slideY(begin: 0.3, duration: 600.ms),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 
@@ -727,22 +839,127 @@ class _MainDashboardState extends State<MainDashboard> {
     ];
 
     return Scaffold(
-      body: AnimatedSwitcher(
+      body: PageTransitionSwitcher(
         duration: const Duration(milliseconds: 300),
+        transitionBuilder: (Widget child, Animation<double> primaryAnimation, Animation<double> secondaryAnimation) {
+          return FadeThroughTransition(
+            animation: primaryAnimation,
+            secondaryAnimation: secondaryAnimation,
+            child: child,
+          );
+        },
         child: pages[_currentIndex],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (val) => setState(() => _currentIndex = val),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Utama'),
-          NavigationDestination(icon: Icon(Icons.bar_chart_outlined), selectedIcon: Icon(Icons.bar_chart), label: 'Laporan'),
-          NavigationDestination(icon: Icon(Icons.pie_chart_outline), selectedIcon: Icon(Icons.pie_chart), label: 'Budget'),
-          NavigationDestination(icon: Icon(Icons.folder_open_outlined), selectedIcon: Icon(Icons.folder), label: 'Fitur Lain'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profil'),
-          NavigationDestination(icon: Icon(Icons.help_outline), selectedIcon: Icon(Icons.help), label: 'Panduan'),
-        ],
+      bottomNavigationBar: AnimatedBottomNavBar(
+        currentIndex: _currentIndex,
+        onTap: (val) => setState(() => _currentIndex = val),
       ),
+    );
+  }
+}
+
+// Animated Bottom Navigation Bar
+class AnimatedBottomNavBar extends StatefulWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  const AnimatedBottomNavBar({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  @override
+  State<AnimatedBottomNavBar> createState() => _AnimatedBottomNavBarState();
+}
+
+class _AnimatedBottomNavBarState extends State<AnimatedBottomNavBar> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 400),
+      vsync: this,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedBottomNavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final destinations = [
+      {'icon': Icons.dashboard_outlined, 'selectedIcon': Icons.dashboard, 'label': 'Utama'},
+      {'icon': Icons.bar_chart_outlined, 'selectedIcon': Icons.bar_chart, 'label': 'Laporan'},
+      {'icon': Icons.pie_chart_outline, 'selectedIcon': Icons.pie_chart, 'label': 'Budget'},
+      {'icon': Icons.folder_open_outlined, 'selectedIcon': Icons.folder, 'label': 'Fitur Lain'},
+      {'icon': Icons.person_outline, 'selectedIcon': Icons.person, 'label': 'Profil'},
+      {'icon': Icons.help_outline, 'selectedIcon': Icons.help, 'label': 'Panduan'},
+    ];
+
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return NavigationBar(
+          selectedIndex: widget.currentIndex,
+          onDestinationSelected: widget.onTap,
+          height: 70,
+          backgroundColor: isDark ? const Color(0xFF1F1F1F) : Colors.white,
+          indicatorColor: Colors.blue.withOpacity(0.15),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          animationDuration: const Duration(milliseconds: 300),
+          destinations: List.generate(destinations.length, (index) {
+            final isSelected = index == widget.currentIndex;
+            return NavigationDestination(
+              icon: AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutBack,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isSelected ? Colors.blue.withOpacity(0.15) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  isSelected
+                      ? destinations[index]['selectedIcon'] as IconData
+                      : destinations[index]['icon'] as IconData,
+                  color: isSelected ? Colors.blue.shade700 : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                  size: isSelected ? 28 : 24,
+                ),
+              ),
+              selectedIcon: AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutBack,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  destinations[index]['selectedIcon'] as IconData,
+                  color: Colors.blue.shade700,
+                  size: 28,
+                ),
+              ),
+              label: destinations[index]['label'] as String,
+            );
+          }),
+        );
+      },
     );
   }
 }
@@ -1033,7 +1250,7 @@ class HomeDashboardTab extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(colors: [Colors.blue.shade900, Colors.blue.shade600]),
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [BoxShadow(color: Colors.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+              boxShadow: [BoxShadow(color: Colors.blue.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4))],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1065,7 +1282,9 @@ class HomeDashboardTab extends StatelessWidget {
                 ),
               ],
             ),
-          ),
+          ).animate(onPlay: (controller) => controller.repeat(reverse: true))
+            .scale(begin: const Offset(1.0, 1.0), end: const Offset(1.015, 1.015), duration: 2500.ms, curve: Curves.easeInOutSine)
+            .moveY(begin: 0, end: -5, duration: 2500.ms, curve: Curves.easeInOutSine),
           const SizedBox(height: 20),
 
           // Greeting Card
@@ -1720,8 +1939,15 @@ class ProfileTab extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Profil & Pengaturan', style: TextStyle(fontWeight: FontWeight.bold)),
       ),
-      body: AnimatedSwitcher(
+      body: PageTransitionSwitcher(
         duration: const Duration(milliseconds: 400),
+        transitionBuilder: (Widget child, Animation<double> primaryAnimation, Animation<double> secondaryAnimation) {
+          return FadeThroughTransition(
+            animation: primaryAnimation,
+            secondaryAnimation: secondaryAnimation,
+            child: child,
+          );
+        },
         child: SingleChildScrollView(
           key: ValueKey(isGuest),
           padding: const EdgeInsets.all(16),
