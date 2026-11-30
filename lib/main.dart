@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -9,6 +10,8 @@ import 'package:uuid/uuid.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:http/http.dart' as http;
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase_auth;
 
@@ -286,6 +289,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
   late Animation<double> _rotationAnimation;
+  final AudioPlayer _audioPlayer = AudioPlayer();
 
   @override
   void initState() {
@@ -308,11 +312,19 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     );
 
     _controller.forward();
+    _playWelcomeSound();
+  }
+
+  Future<void> _playWelcomeSound() async {
+    try {
+      await _audioPlayer.play(AssetSource('audio/welcome.mp3'));
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -587,12 +599,138 @@ class _MainDashboardState extends State<MainDashboard> {
   List<CategoryModel> _categories = [];
 
   final currencyFormatter = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
+  Timer? _notificationTimer;
 
   @override
   void initState() {
     super.initState();
     _loadData();
     _checkForUpdate();
+    _initializeNotifications();
+    _startNotificationTimer();
+  }
+
+  void _startNotificationTimer() {
+    // Check immediately
+    _checkBudgetAndBillNotifications();
+    // Then check every 6 hours
+    _notificationTimer = Timer.periodic(const Duration(hours: 6), (_) {
+      _checkBudgetAndBillNotifications();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notificationTimer?.cancel();
+    _audioPlayer.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initializeNotifications() async {
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const iosInit = DarwinInitializationSettings();
+    const initSettings = InitializationSettings(android: androidInit, iOS: iosInit);
+    await _notifications.initialize(initSettings);
+
+    // Request permission for Android 13+
+    final androidImpl = _notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await androidImpl?.requestNotificationsPermission();
+  }
+
+  Future<void> _playNotificationSound() async {
+    try {
+      await _audioPlayer.play(AssetSource('audio/notifikasi.mp3'));
+    } catch (_) {}
+  }
+
+  void _showSuccessSnackBar(String message) {
+    _playNotificationSound();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green.shade700,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _showErrorSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red.shade700,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        margin: const EdgeInsets.all(16),
+        duration: const Duration(seconds: 3),
+      ),
+    );
+  }
+
+  Future<void> _showLocalNotification(String title, String body) async {
+    await _playNotificationSound();
+    const androidDetails = AndroidNotificationDetails(
+      'motrich_channel',
+      'Motrich Notifications',
+      channelDescription: 'Notifikasi transaksi, tagihan, dan budget',
+      importance: Importance.high,
+      priority: Priority.high,
+      sound: RawResourceAndroidNotificationSound('notification'),
+      icon: '@mipmap/ic_launcher',
+    );
+    const iosDetails = DarwinNotificationDetails(sound: 'notifikasi.mp3');
+    const details = NotificationDetails(android: androidDetails, iOS: iosDetails);
+    await _notifications.show(DateTime.now().millisecondsSinceEpoch ~/ 1000, title, body, details);
+  }
+
+  Future<void> _checkBudgetAndBillNotifications() async {
+    final now = DateTime.now();
+    
+    // Check budget alerts
+    for (final b in _budgets) {
+      double spent = 0;
+      if (b.categoryId != null) {
+        spent = _transactions.where((t) => !t.isIncome && t.category == b.categoryId).fold(0.0, (sum, t) => sum + t.amount);
+      } else if (b.period == 'Harian') {
+        spent = _transactions.where((t) => !t.isIncome && t.date.day == now.day && t.date.month == now.month && t.date.year == now.year).fold(0.0, (sum, t) => sum + t.amount);
+      } else if (b.period == 'Bulanan') {
+        spent = _transactions.where((t) => !t.isIncome && t.date.month == now.month && t.date.year == now.year).fold(0.0, (sum, t) => sum + t.amount);
+      } else if (b.period == 'Tahunan') {
+        spent = _transactions.where((t) => !t.isIncome && t.date.year == now.year).fold(0.0, (sum, t) => sum + t.amount);
+      }
+      
+      if (spent > b.limit) {
+        final percentage = ((spent / b.limit) * 100).toInt();
+        String budgetName = b.categoryId != null 
+            ? _categories.firstWhere((c) => c.id == b.categoryId, orElse: () => CategoryModel(id: '', userId: '', name: 'Kategori', icon: 'category', color: 0xFF757575, type: 'expense', sortOrder: 0)).name
+            : b.period;
+        await _showLocalNotification(
+          '⚠️ Budget $budgetName Melebihi Batas!',
+          'Pengeluaran: ${currencyFormatter.format(spent)} (${percentage}% dari batas ${currencyFormatter.format(b.limit)})',
+        );
+      }
+    }
+    
+    // Check due bills
+    for (final bill in _bills) {
+      if (!bill.isPaid) {
+        final daysDiff = bill.dueDate.difference(now).inDays;
+        if (daysDiff == 0) {
+          await _showLocalNotification('📅 Tagihan Jatuh Tempo Hari Ini!', '${bill.title} - ${currencyFormatter.format(bill.amount)}');
+        } else if (daysDiff == 1) {
+          await _showLocalNotification('⏰ Tagihan Besok Jatuh Tempo', '${bill.title} - ${currencyFormatter.format(bill.amount)}');
+        } else if (daysDiff == 3) {
+          await _showLocalNotification('📋 Tagihan Akan Jatuh Tempo', '${bill.title} jatuh tempo dalam 3 hari (${currencyFormatter.format(bill.amount)})');
+        }
+      }
+    }
   }
 
   Future<void> _checkForUpdate() async {
@@ -858,11 +996,10 @@ class _MainDashboardState extends State<MainDashboard> {
             await Supabase.instance.client.from('transactions').insert(tx.toJson());
           } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Transaksi berhasil ditambahkan');
         },
         onEditTransaction: (tx, walletId) async {
           final oldTx = _transactions.firstWhere((e) => e.id == tx.id);
-          final amountDiff = tx.amount - oldTx.amount;
-          final typeChanged = tx.isIncome != oldTx.isIncome;
           
           setState(() {
             final idx = _transactions.indexWhere((e) => e.id == tx.id);
@@ -888,6 +1025,7 @@ class _MainDashboardState extends State<MainDashboard> {
             await Supabase.instance.client.from('transactions').update(tx.toJson()).eq('id', tx.id);
           } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Transaksi berhasil diubah');
         },
         onDeleteTransaction: (id) async {
           final tx = _transactions.firstWhere((e) => e.id == id);
@@ -908,6 +1046,7 @@ class _MainDashboardState extends State<MainDashboard> {
             await Supabase.instance.client.from('transactions').delete().eq('id', id);
           } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Transaksi berhasil dihapus');
         },
         onAddWallet: (wallet) async {
           setState(() => _wallets.add(wallet));
@@ -915,6 +1054,7 @@ class _MainDashboardState extends State<MainDashboard> {
             await Supabase.instance.client.from('wallets').insert(wallet.toJson());
           } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Dompet berhasil ditambahkan');
         },
         onDeleteWallet: (id) async {
           setState(() => _wallets.removeWhere((w) => w.id == id));
@@ -922,6 +1062,7 @@ class _MainDashboardState extends State<MainDashboard> {
             await Supabase.instance.client.from('wallets').delete().eq('id', id);
           } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Dompet berhasil dihapus');
         },
         onAddCategory: (dynamic cat) {
           CategoryModel categoryModel;
@@ -943,6 +1084,7 @@ class _MainDashboardState extends State<MainDashboard> {
           }
           setState(() => _categories.add(categoryModel));
           _saveAllData();
+          _showSuccessSnackBar('Kategori berhasil ditambahkan');
         },
         onUpdateCategory: (cat) {
           setState(() {
@@ -950,10 +1092,12 @@ class _MainDashboardState extends State<MainDashboard> {
             if (idx != -1) _categories[idx] = cat;
           });
           _saveAllData();
+          _showSuccessSnackBar('Kategori berhasil diubah');
         },
         onDeleteCategory: (id) {
           setState(() => _categories.removeWhere((c) => c.id == id));
           _saveAllData();
+          _showSuccessSnackBar('Kategori berhasil dihapus');
         },
         budgets: _budgets,
       ),
@@ -964,6 +1108,27 @@ class _MainDashboardState extends State<MainDashboard> {
         currencyFormatter: currencyFormatter, 
         categories: _categories,
         onUpdateBudget: (budgets) {
+          // Check for budget exceeded
+          for (final b in budgets) {
+            final oldBudget = _budgets.firstWhere((old) => old.id == b.id, orElse: () => Budget(id: '', userId: '', period: '', limit: 0));
+            if (oldBudget.id.isNotEmpty) {
+              final now = DateTime.now();
+              double spent = 0;
+              if (b.categoryId != null) {
+                spent = _transactions.where((t) => !t.isIncome && t.category == b.categoryId).fold(0.0, (sum, t) => sum + t.amount);
+              } else if (b.period == 'Harian') {
+                spent = _transactions.where((t) => !t.isIncome && t.date.day == now.day && t.date.month == now.month && t.date.year == now.year).fold(0.0, (sum, t) => sum + t.amount);
+              } else if (b.period == 'Bulanan') {
+                spent = _transactions.where((t) => !t.isIncome && t.date.month == now.month && t.date.year == now.year).fold(0.0, (sum, t) => sum + t.amount);
+              } else if (b.period == 'Tahunan') {
+                spent = _transactions.where((t) => !t.isIncome && t.date.year == now.year).fold(0.0, (sum, t) => sum + t.amount);
+              }
+              if (spent > b.limit && spent <= oldBudget.limit) {
+                // Budget just exceeded
+                _showLocalNotification('Budget Melebihi Batas!', 'Pengeluaran ${b.categoryId != null ? "kategori" : b.period} telah melebihi batas ${currencyFormatter.format(b.limit)}');
+              }
+            }
+          }
           setState(() => _budgets = budgets);
           _saveAllData();
         },
@@ -978,6 +1143,7 @@ class _MainDashboardState extends State<MainDashboard> {
             await Supabase.instance.client.from('categories').insert(cat.toJson());
           } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Kategori berhasil ditambahkan');
         },
         onUpdateCategory: (cat) async {
           setState(() {
@@ -988,6 +1154,7 @@ class _MainDashboardState extends State<MainDashboard> {
             await Supabase.instance.client.from('categories').update(cat.toJson()).eq('id', cat.id);
           } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Kategori berhasil diubah');
         },
         onDeleteCategory: (id) async {
           setState(() => _categories.removeWhere((c) => c.id == id));
@@ -995,6 +1162,7 @@ class _MainDashboardState extends State<MainDashboard> {
             await Supabase.instance.client.from('categories').delete().eq('id', id);
           } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Kategori berhasil dihapus');
         },
       ),
       MoreModulesTab(
@@ -1008,31 +1176,38 @@ class _MainDashboardState extends State<MainDashboard> {
           setState(() => _savings.add(s));
           try { await Supabase.instance.client.from('savings').insert(s.toJson()); } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Target tabungan berhasil ditambahkan');
         },
         onAddBill: (b) async {
           setState(() => _bills.add(b));
           try { await Supabase.instance.client.from('bills').insert(b.toJson()); } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Tagihan berhasil ditambahkan');
+          _showLocalNotification('Tagihan Baru', '${b.title} - ${currencyFormatter.format(b.amount)} jatuh tempo ${DateFormat('dd MMM', 'id_ID').format(b.dueDate)}');
         },
         onAddDebt: (d) async {
           setState(() => _debts.add(d));
           try { await Supabase.instance.client.from('debts').insert(d.toJson()); } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Hutang/Piutang berhasil ditambahkan');
         },
         onDeleteSaving: (id) async {
           setState(() => _savings.removeWhere((s) => s.id == id));
           try { await Supabase.instance.client.from('savings').delete().eq('id', id); } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Target tabungan berhasil dihapus');
         },
         onDeleteBill: (id) async {
           setState(() => _bills.removeWhere((b) => b.id == id));
           try { await Supabase.instance.client.from('bills').delete().eq('id', id); } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Tagihan berhasil dihapus');
         },
         onDeleteDebt: (id) async {
           setState(() => _debts.removeWhere((d) => d.id == id));
           try { await Supabase.instance.client.from('debts').delete().eq('id', id); } catch (_) {}
           _saveAllData();
+          _showSuccessSnackBar('Hutang/Piutang berhasil dihapus');
         },
       ),
       ProfileTab(
