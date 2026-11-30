@@ -341,7 +341,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                           borderRadius: BorderRadius.circular(30),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.blue.withValues(alpha: 0.4),
+                              color: Colors.blue.withOpacity(0.4),
                               blurRadius: 30,
                               spreadRadius: 5,
                             ),
@@ -1250,7 +1250,7 @@ class HomeDashboardTab extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(colors: [Colors.blue.shade900, Colors.blue.shade600]),
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [BoxShadow(color: Colors.blue.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4))],
+              boxShadow: [BoxShadow(color: Colors.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
