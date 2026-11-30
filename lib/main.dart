@@ -4,9 +4,11 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:http/http.dart' as http;
 
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase_auth;
 
@@ -594,6 +596,85 @@ class _MainDashboardState extends State<MainDashboard> {
   void initState() {
     super.initState();
     _loadData();
+    _checkForUpdate();
+  }
+
+  Future<void> _checkForUpdate() async {
+    try {
+      const repo = 'ARFAMFADHILLAH/Motrich';
+      final response = await http.get(
+        Uri.parse('https://api.github.com/repos/$repo/releases/latest'),
+        headers: {'Accept': 'application/vnd.github.v3+json'},
+      );
+      
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final latestTag = data['tag_name'] as String? ?? '';
+        final apkUrl = data['assets']?.firstWhere(
+          (a) => a['name']?.endsWith('.apk') == true,
+          orElse: () => null,
+        )?['browser_download_url'] as String?;
+        
+        if (apkUrl != null && _isNewerVersion(latestTag)) {
+          if (mounted) {
+            _showUpdateDialog(apkUrl, latestTag);
+          }
+        }
+      }
+    } catch (_) {
+      // Silently ignore update check errors
+    }
+  }
+
+  bool _isNewerVersion(String latestTag) {
+    try {
+      // Current version from pubspec.yaml
+      const currentVersion = '1.0.1';
+      final latest = latestTag.replaceAll('v', '');
+      
+      final currentParts = currentVersion.split('.').map(int.parse).toList();
+      final latestParts = latest.split('.').map(int.parse).toList();
+      
+      for (int i = 0; i < 3; i++) {
+        if (latestParts[i] > currentParts[i]) return true;
+        if (latestParts[i] < currentParts[i]) return false;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _showUpdateDialog(String apkUrl, String version) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Icon(Icons.system_update_alt, color: Colors.blue.shade700),
+            const SizedBox(width: 8),
+            const Text('Update Tersedia'),
+          ],
+        ),
+        content: Text('Versi baru $version sudah tersedia. Unduh dan install update terbaru sekarang?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Nanti'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700),
+            onPressed: () async {
+              Navigator.pop(context);
+              await launchUrl(Uri.parse(apkUrl), mode: LaunchMode.externalApplication);
+            },
+            child: const Text('Unduh Sekarang', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
   }
 
   String get _currentUserId {
