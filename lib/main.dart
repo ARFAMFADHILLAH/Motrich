@@ -588,7 +588,8 @@ class _MainDashboardState extends State<MainDashboard> {
   List<SavingGoal> _savings = [];
   List<Bill> _bills = [];
   List<Debt> _debts = [];
-  List<String> _categories = ['Makanan', 'Transport', 'Belanja', 'Gaji', 'Tagihan', 'Hiburan', 'Investasi', 'Kesehatan', 'Pendidikan', 'Lainnya'];
+  List<CategoryModel> _categories = [];
+  List<Budget> _budgets = [];
 
   final currencyFormatter = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
@@ -724,12 +725,25 @@ class _MainDashboardState extends State<MainDashboard> {
         final resS = await client.from('savings').select();
         final resB = await client.from('bills').select();
         final resD = await client.from('debts').select();
+        final resCat = await client.from('categories').select();
+        final resBud = await client.from('budgets').select();
 
         setState(() {
           _transactions = (resT as List).map((e) => TransactionModel.fromJson(e)).toList();
           _savings = (resS as List).map((e) => SavingGoal.fromJson(e)).toList();
           _bills = (resB as List).map((e) => Bill.fromJson(e)).toList();
           _debts = (resD as List).map((e) => Debt.fromJson(e)).toList();
+          _categories = (resCat as List).map((e) => CategoryModel.fromJson(e)).toList();
+          _budgets = (resBud as List).map((e) => Budget.fromJson(e)).toList();
+          
+          // Initialize default categories if empty
+          if (_categories.isEmpty) {
+            _categories = _getDefaultCategories(_currentUserId);
+          }
+          // Initialize default budgets if empty
+          if (_budgets.isEmpty) {
+            _budgets = _getDefaultBudgets(_currentUserId);
+          }
         });
         return;
       } catch (e) {
@@ -755,9 +769,52 @@ class _MainDashboardState extends State<MainDashboard> {
     if (dData != null) _debts = (jsonDecode(dData) as List).map((e) => Debt.fromJson(e)).toList();
 
     final catData = prefs.getString('categories');
-    if (catData != null) _categories = List<String>.from(jsonDecode(catData));
+    if (catData != null) {
+      _categories = (jsonDecode(catData) as List).map((e) => CategoryModel.fromJson(e)).toList();
+    } else {
+      _categories = _getDefaultCategories(_currentUserId);
+    }
+
+    final budData = prefs.getString('budgets');
+    if (budData != null) {
+      _budgets = (jsonDecode(budData) as List).map((e) => Budget.fromJson(e)).toList();
+    } else {
+      _budgets = _getDefaultBudgets(_currentUserId);
+    }
 
     setState(() {});
+  }
+
+  List<CategoryModel> _getDefaultCategories(String userId) {
+    final defaults = [
+      {'name': 'Makanan', 'icon': 'restaurant', 'color': 0xFFFF5722, 'type': 'expense'},
+      {'name': 'Transport', 'icon': 'directions_bus', 'color': 0xFF2196F3, 'type': 'expense'},
+      {'name': 'Belanja', 'icon': 'shopping_bag', 'color': 0xFF9C27B0, 'type': 'expense'},
+      {'name': 'Gaji', 'icon': 'attach_money', 'color': 0xFF4CAF50, 'type': 'income'},
+      {'name': 'Tagihan', 'icon': 'receipt', 'color': 0xFFFF9800, 'type': 'expense'},
+      {'name': 'Hiburan', 'icon': 'movie', 'color': 0xFFE91E63, 'type': 'expense'},
+      {'name': 'Investasi', 'icon': 'trending_up', 'color': 0xFF00BCD4, 'type': 'both'},
+      {'name': 'Kesehatan', 'icon': 'local_hospital', 'color': 0xFFF44336, 'type': 'expense'},
+      {'name': 'Pendidikan', 'icon': 'school', 'color': 0xFF673AB7, 'type': 'expense'},
+      {'name': 'Lainnya', 'icon': 'more_horiz', 'color': 0xFF757575, 'type': 'both'},
+    ];
+    return defaults.asMap().entries.map((e) => CategoryModel(
+      id: _uuid.v4(),
+      userId: userId,
+      name: e.value['name'] as String,
+      icon: e.value['icon'] as String,
+      color: e.value['color'] as int,
+      type: e.value['type'] as String,
+      sortOrder: e.key,
+    )).toList();
+  }
+
+  List<Budget> _getDefaultBudgets(String userId) {
+    return [
+      Budget(id: _uuid.v4(), userId: userId, period: 'Harian', limit: 100000),
+      Budget(id: _uuid.v4(), userId: userId, period: 'Bulanan', limit: 3000000),
+      Budget(id: _uuid.v4(), userId: userId, period: 'Tahunan', limit: 36000000),
+    ];
   }
 
   Future<void> _saveAllData() async {
@@ -776,7 +833,8 @@ class _MainDashboardState extends State<MainDashboard> {
     await prefs.setString('savings', jsonEncode(_savings.map((e) => e.toJson()).toList()));
     await prefs.setString('bills', jsonEncode(_bills.map((e) => e.toJson()).toList()));
     await prefs.setString('debts', jsonEncode(_debts.map((e) => e.toJson()).toList()));
-    await prefs.setString('categories', jsonEncode(_categories));
+    await prefs.setString('categories', jsonEncode(_categories.map((e) => e.toJson()).toList()));
+    await prefs.setString('budgets', jsonEncode(_budgets.map((e) => e.toJson()).toList()));
     setState(() {});
   }
 
@@ -803,6 +861,36 @@ class _MainDashboardState extends State<MainDashboard> {
           });
           try {
             await Supabase.instance.client.from('transactions').insert(tx.toJson());
+          } catch (_) {}
+          _saveAllData();
+        },
+        onEditTransaction: (tx, walletId) async {
+          final oldTx = _transactions.firstWhere((e) => e.id == tx.id);
+          final amountDiff = tx.amount - oldTx.amount;
+          final typeChanged = tx.isIncome != oldTx.isIncome;
+          
+          setState(() {
+            final idx = _transactions.indexWhere((e) => e.id == tx.id);
+            if (idx != -1) _transactions[idx] = tx;
+            
+            if (walletId.isNotEmpty) {
+              final w = _wallets.firstWhere((e) => e.id == walletId);
+              // Revert old transaction effect
+              if (oldTx.isIncome) {
+                w.balance -= oldTx.amount;
+              } else {
+                w.balance += oldTx.amount;
+              }
+              // Apply new transaction effect
+              if (tx.isIncome) {
+                w.balance += tx.amount;
+              } else {
+                w.balance -= tx.amount;
+              }
+            }
+          });
+          try {
+            await Supabase.instance.client.from('transactions').update(tx.toJson()).eq('id', tx.id);
           } catch (_) {}
           _saveAllData();
         },
@@ -844,13 +932,59 @@ class _MainDashboardState extends State<MainDashboard> {
           setState(() => _categories.add(cat));
           _saveAllData();
         },
+        onUpdateCategory: (cat) {
+          setState(() {
+            final idx = _categories.indexWhere((c) => c.id == cat.id);
+            if (idx != -1) _categories[idx] = cat;
+          });
+          _saveAllData();
+        },
+        onDeleteCategory: (id) {
+          setState(() => _categories.removeWhere((c) => c.id == id));
+          _saveAllData();
+        },
         budgets: _budgets,
       ),
       ReportTab(transactions: _transactions, currencyFormatter: currencyFormatter),
-      BudgetTab(budgets: _budgets, transactions: _transactions, currencyFormatter: currencyFormatter, onUpdateBudget: (budgets) {
-        setState(() => _budgets = budgets);
-        _saveAllData();
-      }),
+      BudgetTab(
+        budgets: _budgets, 
+        transactions: _transactions, 
+        currencyFormatter: currencyFormatter, 
+        categories: _categories,
+        onUpdateBudget: (budgets) {
+          setState(() => _budgets = budgets);
+          _saveAllData();
+        },
+      ),
+      CategoryTab(
+        categories: _categories,
+        currencyFormatter: currencyFormatter,
+        userId: _currentUserId,
+        onAddCategory: (cat) async {
+          setState(() => _categories.add(cat));
+          try {
+            await Supabase.instance.client.from('categories').insert(cat.toJson());
+          } catch (_) {}
+          _saveAllData();
+        },
+        onUpdateCategory: (cat) async {
+          setState(() {
+            final idx = _categories.indexWhere((c) => c.id == cat.id);
+            if (idx != -1) _categories[idx] = cat;
+          });
+          try {
+            await Supabase.instance.client.from('categories').update(cat.toJson()).eq('id', cat.id);
+          } catch (_) {}
+          _saveAllData();
+        },
+        onDeleteCategory: (id) async {
+          setState(() => _categories.removeWhere((c) => c.id == id));
+          try {
+            await Supabase.instance.client.from('categories').delete().eq('id', id);
+          } catch (_) {}
+          _saveAllData();
+        },
+      ),
       MoreModulesTab(
         savings: _savings,
         bills: _bills,
@@ -987,6 +1121,7 @@ class _AnimatedBottomNavBarState extends State<AnimatedBottomNavBar> with Single
       {'icon': Icons.dashboard_outlined, 'selectedIcon': Icons.dashboard, 'label': 'Utama'},
       {'icon': Icons.bar_chart_outlined, 'selectedIcon': Icons.bar_chart, 'label': 'Laporan'},
       {'icon': Icons.pie_chart_outline, 'selectedIcon': Icons.pie_chart, 'label': 'Budget'},
+      {'icon': Icons.category_outlined, 'selectedIcon': Icons.category, 'label': 'Kategori'},
       {'icon': Icons.folder_open_outlined, 'selectedIcon': Icons.folder, 'label': 'Fitur Lain'},
       {'icon': Icons.person_outline, 'selectedIcon': Icons.person, 'label': 'Profil'},
       {'icon': Icons.help_outline, 'selectedIcon': Icons.help, 'label': 'Panduan'},
@@ -1049,10 +1184,11 @@ class _AnimatedBottomNavBarState extends State<AnimatedBottomNavBar> with Single
 class HomeDashboardTab extends StatelessWidget {
   final List<Wallet> wallets;
   final List<TransactionModel> transactions;
-  final List<String> categories;
+  final List<CategoryModel> categories;
   final NumberFormat currencyFormatter;
   final String userId;
   final Function(TransactionModel, String) onAddTransaction;
+  final Function(TransactionModel, String) onEditTransaction;
   final Function(String) onDeleteTransaction;
   final Function(Wallet) onAddWallet;
   final Function(String) onDeleteWallet;
@@ -1067,6 +1203,7 @@ class HomeDashboardTab extends StatelessWidget {
     required this.currencyFormatter,
     required this.userId,
     required this.onAddTransaction,
+    required this.onEditTransaction,
     required this.onDeleteTransaction,
     required this.onAddWallet,
     required this.onDeleteWallet,
@@ -1207,7 +1344,7 @@ class HomeDashboardTab extends StatelessWidget {
     final titleController = TextEditingController();
     final amountController = TextEditingController();
     bool isIncome = false;
-    String category = categories.first;
+    String category = categories.isNotEmpty ? categories.first.name : 'Lainnya';
     String selectedWalletId = wallets.first.id;
 
     showModalBottomSheet(
@@ -1239,7 +1376,16 @@ class HomeDashboardTab extends StatelessWidget {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: category,
-                items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                items: categories.map((c) => DropdownMenuItem(
+                  value: c.name,
+                  child: Row(
+                    children: [
+                      Icon(_getIconData(c.icon), size: 18, color: Color(c.color)),
+                      const SizedBox(width: 8),
+                      Text(c.name),
+                    ],
+                  ),
+                )).toList(),
                 onChanged: (val) => setModalState(() => category = val!),
                 decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()),
               ),
@@ -1298,6 +1444,214 @@ class HomeDashboardTab extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _showTransactionOptions(BuildContext context, TransactionModel tx) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+            ),
+            Text(tx.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text('${tx.isIncome ? '+' : '-'}${currencyFormatter.format(tx.amount)}', 
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: tx.isIncome ? Colors.green : Colors.red)),
+            const SizedBox(height: 4),
+            Text('${tx.category} • ${DateFormat('dd MMM yyyy', 'id_ID').format(tx.date)}', style: TextStyle(color: Colors.grey.shade600)),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.edit, size: 20),
+                    label: const Text('Edit'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: BorderSide(color: Colors.blue.shade700),
+                      foregroundColor: Colors.blue.shade700,
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _showEditTransactionModal(context, tx);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.delete, size: 20),
+                    label: const Text('Hapus'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: Colors.red.shade600,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _confirmDeleteTransaction(context, tx);
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDeleteTransaction(BuildContext context, TransactionModel tx) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus Transaksi?'),
+        content: Text('Yakin ingin menghapus "${tx.title}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              onDeleteTransaction(tx.id);
+            },
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditTransactionModal(BuildContext context, TransactionModel tx) {
+    if (wallets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Buat Dompet/Rekening terlebih dahulu!')));
+      return;
+    }
+
+    final titleController = TextEditingController(text: tx.title);
+    final amountController = TextEditingController(text: currencyFormatter.format(tx.amount).replaceAll('Rp', '').replaceAll('.', '').trim());
+    bool isIncome = tx.isIncome;
+    String category = tx.category;
+    String selectedWalletId = tx.walletId;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Edit Transaksi', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              TextField(controller: titleController, decoration: const InputDecoration(labelText: 'Keterangan', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              TextField(controller: amountController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah (Rp)', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text('Tipe: '),
+                  ChoiceChip(label: const Text('Pengeluaran'), selected: !isIncome, selectedColor: Colors.red.shade100, onSelected: (val) => setModalState(() => isIncome = false)),
+                  const SizedBox(width: 8),
+                  ChoiceChip(label: const Text('Pemasukan'), selected: isIncome, selectedColor: Colors.green.shade100, onSelected: (val) => setModalState(() => isIncome = true)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: category,
+                items: categories.map((c) => DropdownMenuItem(value: c.name, child: Row(
+                  children: [
+                    Icon(_getIconData(c.icon), size: 18, color: Color(c.color)),
+                    const SizedBox(width: 8),
+                    Text(c.name),
+                  ],
+                ))).toList(),
+                onChanged: (val) => setModalState(() => category = val!),
+                decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedWalletId,
+                items: wallets.map((w) => DropdownMenuItem(value: w.id, child: Text('${w.name} (${w.type})'))).toList(),
+                onChanged: (val) => setModalState(() => selectedWalletId = val!),
+                decoration: const InputDecoration(labelText: 'Sumber Dompet', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                onPressed: () {
+                  final title = titleController.text.trim();
+                  final cleanAmount = amountController.text.replaceAll(RegExp(r'[.,]'), '');
+                  final amount = double.tryParse(cleanAmount) ?? 0;
+                  
+                  if (title.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Keterangan wajib diisi'), backgroundColor: Colors.red),
+                    );
+                    return;
+                  }
+                  if (amount <= 0) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Jumlah harus lebih dari 0'), backgroundColor: Colors.red),
+                    );
+                    return;
+                  }
+                  if (wallets.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Buat Dompet/Rekening terlebih dahulu!'), backgroundColor: Colors.red),
+                    );
+                    return;
+                  }
+                  
+                  final updatedTx = TransactionModel(
+                    id: tx.id,
+                    userId: userId,
+                    title: title,
+                    amount: amount,
+                    isIncome: isIncome,
+                    category: category,
+                    walletId: selectedWalletId,
+                    date: tx.date,
+                  );
+                  onEditTransaction(updatedTx, selectedWalletId);
+                  Navigator.pop(context);
+                },
+                child: const Text('Simpan Perubahan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _getIconData(String iconName) {
+    switch (iconName) {
+      case 'restaurant': return Icons.restaurant;
+      case 'directions_bus': return Icons.directions_bus;
+      case 'shopping_bag': return Icons.shopping_bag;
+      case 'attach_money': return Icons.attach_money;
+      case 'receipt': return Icons.receipt;
+      case 'movie': return Icons.movie;
+      case 'trending_up': return Icons.trending_up;
+      case 'local_hospital': return Icons.local_hospital;
+      case 'school': return Icons.school;
+      default: return Icons.category;
+    }
   }
 
   @override
@@ -1480,19 +1834,22 @@ class HomeDashboardTab extends StatelessWidget {
                     return Card(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       margin: const EdgeInsets.symmetric(vertical: 4),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: tx.isIncome ? Colors.green.shade50 : Colors.red.shade50,
-                          child: Icon(tx.isIncome ? Icons.arrow_downward : Icons.arrow_upward, color: tx.isIncome ? Colors.green : Colors.red),
-                        ),
-                        title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('${tx.category} • ${DateFormat('dd MMM', 'id_ID').format(tx.date)}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('${tx.isIncome ? '+' : '-'}${currencyFormatter.format(tx.amount)}', style: TextStyle(fontWeight: FontWeight.bold, color: tx.isIncome ? Colors.green : Colors.red)),
-                            IconButton(icon: const Icon(Icons.delete_outline, size: 20, color: Colors.grey), onPressed: () => onDeleteTransaction(tx.id)),
-                          ],
+                      child: InkWell(
+                        onTap: () => _showTransactionOptions(context, tx),
+                        borderRadius: BorderRadius.circular(12),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: tx.isIncome ? Colors.green.shade50 : Colors.red.shade50,
+                            child: Icon(tx.isIncome ? Icons.arrow_downward : Icons.arrow_upward, color: tx.isIncome ? Colors.green : Colors.red),
+                          ),
+                          title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text('${tx.category} • ${DateFormat('dd MMM', 'id_ID').format(tx.date)}'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('${tx.isIncome ? '+' : '-'}${currencyFormatter.format(tx.amount)}', style: TextStyle(fontWeight: FontWeight.bold, color: tx.isIncome ? Colors.green : Colors.red)),
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -1606,63 +1963,930 @@ class _ReportTabState extends State<ReportTab> {
 }
 
 // 3. Tab Budget
-class BudgetTab extends StatelessWidget {
+class BudgetTab extends StatefulWidget {
   final List<Budget> budgets;
   final List<TransactionModel> transactions;
+  final List<CategoryModel> categories;
   final NumberFormat currencyFormatter;
   final Function(List<Budget>) onUpdateBudget;
 
-  const BudgetTab({super.key, required this.budgets, required this.transactions, required this.currencyFormatter, required this.onUpdateBudget});
+  const BudgetTab({super.key, required this.budgets, required this.transactions, required this.categories, required this.currencyFormatter, required this.onUpdateBudget});
+
+  @override
+  State<BudgetTab> createState() => _BudgetTabState();
+}
+
+class _BudgetTabState extends State<BudgetTab> {
+  late List<Budget> _budgets;
+
+  @override
+  void initState() {
+    super.initState();
+    _budgets = List.from(widget.budgets);
+  }
+
+  @override
+  void didUpdateWidget(covariant BudgetTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.budgets != widget.budgets) {
+      _budgets = List.from(widget.budgets);
+    }
+  }
+
+  void _notifyUpdate() {
+    widget.onUpdateBudget(_budgets);
+  }
+
+  double _getSpentForBudget(Budget b) {
+    final now = DateTime.now();
+    if (b.categoryId != null) {
+      // Per-category budget - sum expenses for this category
+      return widget.transactions
+          .where((t) => !t.isIncome && t.category == b.categoryId)
+          .fold(0.0, (sum, t) => sum + t.amount);
+    }
+    // Global budget
+    if (b.period == 'Harian') {
+      return widget.transactions
+          .where((t) => !t.isIncome && t.date.day == now.day && t.date.month == now.month && t.date.year == now.year)
+          .fold(0.0, (sum, t) => sum + t.amount);
+    } else if (b.period == 'Bulanan') {
+      return widget.transactions
+          .where((t) => !t.isIncome && t.date.month == now.month && t.date.year == now.year)
+          .fold(0.0, (sum, t) => sum + t.amount);
+    } else if (b.period == 'Tahunan') {
+      return widget.transactions
+          .where((t) => !t.isIncome && t.date.year == now.year)
+          .fold(0.0, (sum, t) => sum + t.amount);
+    }
+    return 0.0;
+  }
+
+  String _getBudgetTitle(Budget b) {
+    if (b.categoryId != null) {
+      final cat = widget.categories.firstWhere((c) => c.id == b.categoryId, orElse: () => CategoryModel(id: '', userId: '', name: 'Kategori', icon: 'category', color: 0xFF757575, type: 'expense', sortOrder: 0));
+      return 'Budget ${cat.name}';
+    }
+    return 'Budget ${b.period}';
+  }
+
+  void _showAddBudgetModal(BuildContext context) {
+    final amountController = TextEditingController();
+    String period = 'Bulanan';
+    String? categoryId;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Tambah Budget', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              TextField(controller: amountController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah (Rp)', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: period,
+                items: ['Harian', 'Bulanan', 'Tahunan', 'Per Kategori'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                onChanged: (val) => setModalState(() => period = val!),
+                decoration: const InputDecoration(labelText: 'Periode', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              if (period == 'Per Kategori') ...[
+                DropdownButtonFormField<String>(
+                  value: categoryId,
+                  hint: const Text('Pilih Kategori'),
+                  items: widget.categories
+                      .where((c) => c.type == 'expense' || c.type == 'both')
+                      .map((c) => DropdownMenuItem(value: c.id, child: Row(
+                        children: [
+                          Icon(_getIconData(c.icon), size: 18, color: Color(c.color)),
+                          const SizedBox(width: 8),
+                          Text(c.name),
+                        ],
+                      ))).toList(),
+                  onChanged: (val) => setModalState(() => categoryId = val),
+                  decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+              ],
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                onPressed: () {
+                  final cleanAmount = amountController.text.replaceAll(RegExp(r'[.,]'), '');
+                  final amount = double.tryParse(cleanAmount) ?? 0;
+                  if (amount <= 0) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jumlah harus lebih dari 0'), backgroundColor: Colors.red));
+                    return;
+                  }
+                  if (period == 'Per Kategori' && categoryId == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih kategori'), backgroundColor: Colors.red));
+                    return;
+                  }
+                  
+                  final newBudget = Budget(
+                    id: _uuid.v4(),
+                    userId: widget.budgets.isNotEmpty ? widget.budgets.first.userId : 'guest',
+                    period: period == 'Per Kategori' ? 'Kategori' : period,
+                    categoryId: period == 'Per Kategori' ? categoryId : null,
+                    limit: amount,
+                  );
+                  
+                  setState(() => _budgets.add(newBudget));
+                  _notifyUpdate();
+                  Navigator.pop(context);
+                },
+                child: const Text('Simpan Budget', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showEditBudgetModal(BuildContext context, Budget budget) {
+    final amountController = TextEditingController(text: widget.currencyFormatter.format(budget.limit).replaceAll('Rp', '').replaceAll('.', '').trim());
+    String period = budget.period == 'Kategori' ? 'Per Kategori' : budget.period;
+    String? categoryId = budget.categoryId;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Edit Budget', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              TextField(controller: amountController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jumlah (Rp)', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: period,
+                items: ['Harian', 'Bulanan', 'Tahunan', 'Per Kategori'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                onChanged: (val) => setModalState(() => period = val!),
+                decoration: const InputDecoration(labelText: 'Periode', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              if (period == 'Per Kategori') ...[
+                DropdownButtonFormField<String>(
+                  value: categoryId,
+                  hint: const Text('Pilih Kategori'),
+                  items: widget.categories
+                      .where((c) => c.type == 'expense' || c.type == 'both')
+                      .map((c) => DropdownMenuItem(value: c.id, child: Row(
+                        children: [
+                          Icon(_getIconData(c.icon), size: 18, color: Color(c.color)),
+                          const SizedBox(width: 8),
+                          Text(c.name),
+                        ],
+                      ))).toList(),
+                  onChanged: (val) => setModalState(() => categoryId = val),
+                  decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        setState(() => _budgets.removeWhere((b) => b.id == budget.id));
+                        _notifyUpdate();
+                        Navigator.pop(context);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: BorderSide(color: Colors.red.shade700),
+                        foregroundColor: Colors.red.shade700,
+                      ),
+                      child: const Text('Hapus'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                      onPressed: () {
+                        final cleanAmount = amountController.text.replaceAll(RegExp(r'[.,]'), '');
+                        final amount = double.tryParse(cleanAmount) ?? 0;
+                        if (amount <= 0) {
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jumlah harus lebih dari 0'), backgroundColor: Colors.red));
+                          return;
+                        }
+                        if (period == 'Per Kategori' && categoryId == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pilih kategori'), backgroundColor: Colors.red));
+                          return;
+                        }
+                        
+                        setState(() {
+                          final idx = _budgets.indexWhere((b) => b.id == budget.id);
+                          if (idx != -1) {
+                            _budgets[idx] = Budget(
+                              id: budget.id,
+                              userId: budget.userId,
+                              period: period == 'Per Kategori' ? 'Kategori' : period,
+                              categoryId: period == 'Per Kategori' ? categoryId : null,
+                              limit: amount,
+                            );
+                          }
+                        });
+                        _notifyUpdate();
+                        Navigator.pop(context);
+                      },
+                      child: const Text('Simpan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _getIconData(String iconName) {
+    switch (iconName) {
+      case 'restaurant': return Icons.restaurant;
+      case 'directions_bus': return Icons.directions_bus;
+      case 'shopping_bag': return Icons.shopping_bag;
+      case 'attach_money': return Icons.attach_money;
+      case 'receipt': return Icons.receipt;
+      case 'movie': return Icons.movie;
+      case 'trending_up': return Icons.trending_up;
+      case 'local_hospital': return Icons.local_hospital;
+      case 'school': return Icons.school;
+      default: return Icons.category;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    double dailyExp = transactions.where((t) => !t.isIncome && t.date.day == now.day && t.date.month == now.month && t.date.year == now.year).fold(0, (sum, t) => sum + t.amount);
-    double monthlyExp = transactions.where((t) => !t.isIncome && t.date.month == now.month && t.date.year == now.year).fold(0, (sum, t) => sum + t.amount);
-    double yearlyExp = transactions.where((t) => !t.isIncome && t.date.year == now.year).fold(0, (sum, t) => sum + t.amount);
-
     return Scaffold(
       appBar: AppBar(title: const Text('Anggaran Pengeluaran', style: TextStyle(fontWeight: FontWeight.bold))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: budgets.map((b) {
-          double spent = b.period == 'Harian' ? dailyExp : (b.period == 'Bulanan' ? monthlyExp : yearlyExp);
-          double progress = b.limit > 0 ? (spent / b.limit).clamp(0.0, 1.0) : 0.0;
-          bool isOver = spent > b.limit;
-
-          return Card(
-            margin: const EdgeInsets.only(bottom: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
+      body: _budgets.isEmpty
+          ? Center(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Budget ${b.period}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                      Text('${currencyFormatter.format(spent)} / ${currencyFormatter.format(b.limit)}', style: TextStyle(fontWeight: FontWeight.bold, color: isOver ? Colors.red : Colors.blue.shade700)),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  LinearProgressIndicator(value: progress, color: isOver ? Colors.red : Colors.blue, backgroundColor: Colors.grey.shade300, minHeight: 8),
+                  Icon(Icons.account_balance_wallet, size: 64, color: Colors.grey.shade400),
+                  const SizedBox(height: 16),
+                  Text('Belum ada budget', style: TextStyle(fontSize: 18, color: Colors.grey.shade600)),
                   const SizedBox(height: 8),
-                  Text(isOver ? '⚠️ Pengeluaran melewati batas budget!' : 'Aman dalam batas anggaran.', style: TextStyle(color: isOver ? Colors.red : Colors.green, fontSize: 12)),
+                  Text('Tambah budget untuk mulai mengelola pengeluaran', style: TextStyle(color: Colors.grey.shade500)),
                 ],
               ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: _budgets.map((b) {
+                final spent = _getSpentForBudget(b);
+                final progress = b.limit > 0 ? (spent / b.limit).clamp(0.0, 1.0) : 0.0;
+                final isOver = spent > b.limit;
+                final remaining = b.limit - spent;
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  child: InkWell(
+                    onTap: () => _showEditBudgetModal(context, b),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(_getBudgetTitle(b), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              ),
+                              Text('${widget.currencyFormatter.format(spent)} / ${widget.currencyFormatter.format(b.limit)}', 
+                                style: TextStyle(fontWeight: FontWeight.bold, color: isOver ? Colors.red : Colors.blue.shade700)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          LinearProgressIndicator(value: progress, color: isOver ? Colors.red : Colors.blue, backgroundColor: Colors.grey.shade300, minHeight: 8),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(isOver ? '⚠️ Melewati batas!' : 'Sisa: ${widget.currencyFormatter.format(remaining)}', 
+                                style: TextStyle(color: isOver ? Colors.red : Colors.green, fontSize: 12)),
+                              Text(b.categoryId != null ? 'Per Kategori' : b.period, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
-          );
-        }).toList(),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: Colors.blue.shade700,
+        foregroundColor: Colors.white,
+        onPressed: () => _showAddBudgetModal(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Budget Baru'),
       ),
     );
   }
 }
 
 class Budget {
-  final String period;
+  final String id;
+  final String userId;
+  final String period; // 'Harian', 'Bulanan', 'Tahunan', 'Kategori'
+  final String? categoryId; // null = global, isi = per kategori
   final double limit;
-  Budget({required this.period, required this.limit});
+
+  Budget({required this.id, required this.userId, required this.period, this.categoryId, required this.limit});
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    'period': period,
+    'category_id': categoryId,
+    'limit': limit,
+  };
+
+  factory Budget.fromJson(Map<String, dynamic> json) => Budget(
+    id: json['id'].toString(),
+    userId: json['user_id']?.toString() ?? '',
+    period: json['period'],
+    categoryId: json['category_id']?.toString(),
+    limit: (json['limit'] as num).toDouble(),
+  );
+}
+
+class CategoryModel {
+  final String id;
+  final String userId;
+  final String name;
+  final String icon; // Material icon name
+  final int color; // ARGB int
+  final String type; // 'income', 'expense', 'both'
+  final int sortOrder;
+
+  CategoryModel({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.icon,
+    required this.color,
+    required this.type,
+    required this.sortOrder,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'user_id': userId,
+    'name': name,
+    'icon': icon,
+    'color': color,
+    'type': type,
+    'sort_order': sortOrder,
+  };
+
+  factory CategoryModel.fromJson(Map<String, dynamic> json) => CategoryModel(
+    id: json['id'].toString(),
+    userId: json['user_id']?.toString() ?? '',
+    name: json['name'],
+    icon: json['icon'] ?? 'folder',
+    color: (json['color'] as num?)?.toInt() ?? 4280391456, // Default blue
+    type: json['type'] ?? 'expense',
+    sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+  );
+}
+
+// Category Tab
+class CategoryTab extends StatefulWidget {
+  final List<CategoryModel> categories;
+  final NumberFormat currencyFormatter;
+  final String userId;
+  final Function(CategoryModel) onAddCategory;
+  final Function(CategoryModel) onUpdateCategory;
+  final Function(String) onDeleteCategory;
+
+  const CategoryTab({
+    super.key,
+    required this.categories,
+    required this.currencyFormatter,
+    required this.userId,
+    required this.onAddCategory,
+    required this.onUpdateCategory,
+    required this.onDeleteCategory,
+  });
+
+  @override
+  State<CategoryTab> createState() => _CategoryTabState();
+}
+
+class _CategoryTabState extends State<CategoryTab> {
+  late List<CategoryModel> _categories;
+
+  @override
+  void initState() {
+    super.initState();
+    _categories = List.from(widget.categories);
+  }
+
+  @override
+  void didUpdateWidget(covariant CategoryTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.categories != widget.categories) {
+      _categories = List.from(widget.categories);
+    }
+  }
+
+  void _notifyUpdate() {
+    // No direct callback needed as parent manages state
+  }
+
+  static const List<Map<String, dynamic>> _availableIcons = [
+    {'name': 'restaurant', 'icon': Icons.restaurant},
+    {'name': 'directions_bus', 'icon': Icons.directions_bus},
+    {'name': 'shopping_bag', 'icon': Icons.shopping_bag},
+    {'name': 'attach_money', 'icon': Icons.attach_money},
+    {'name': 'receipt', 'icon': Icons.receipt},
+    {'name': 'movie', 'icon': Icons.movie},
+    {'name': 'trending_up', 'icon': Icons.trending_up},
+    {'name': 'local_hospital', 'icon': Icons.local_hospital},
+    {'name': 'school', 'icon': Icons.school},
+    {'name': 'category', 'icon': Icons.category},
+    {'name': 'coffee', 'icon': Icons.coffee},
+    {'name': 'local_gas_station', 'icon': Icons.local_gas_station},
+    {'name': 'flight', 'icon': Icons.flight},
+    {'name': 'hotel', 'icon': Icons.hotel},
+    {'name': 'shopping_cart', 'icon': Icons.shopping_cart},
+    {'name': 'account_balance', 'icon': Icons.account_balance},
+    {'name': 'savings', 'icon': Icons.savings},
+    {'name': 'credit_card', 'icon': Icons.credit_card},
+    {'name': 'payments', 'icon': Icons.payments},
+    {'name': 'wallet', 'icon': Icons.wallet},
+  ];
+
+  static const List<int> _availableColors = [
+    0xFFFF5722, // Deep Orange
+    0xFFFF9800, // Orange
+    0xFFFFC107, // Amber
+    0xFF8BC34A, // Light Green
+    0xFF4CAF50, // Green
+    0xFF00BCD4, // Cyan
+    0xFF2196F3, // Blue
+    0xFF3F51B5, // Indigo
+    0xFF673AB7, // Deep Purple
+    0xFF9C27B0, // Purple
+    0xFFE91E63, // Pink
+    0xFFF44336, // Red
+    0xFF795548, // Brown
+    0xFF607D8B, // Blue Grey
+  ];
+
+  void _showAddCategoryModal(BuildContext context) {
+    final nameController = TextEditingController();
+    String selectedIcon = 'category';
+    int selectedColor = 0xFF2196F3;
+    String selectedType = 'expense';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Tambah Kategori', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Nama Kategori', border: OutlineInputBorder())),
+              const SizedBox(height: 16),
+              Text('Tipe:', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('Pengeluaran'),
+                    selected: selectedType == 'expense',
+                    selectedColor: Colors.red.shade100,
+                    onSelected: (val) => setModalState(() => selectedType = 'expense'),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Pemasukan'),
+                    selected: selectedType == 'income',
+                    selectedColor: Colors.green.shade100,
+                    onSelected: (val) => setModalState(() => selectedType = 'income'),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Keduanya'),
+                    selected: selectedType == 'both',
+                    selectedColor: Colors.blue.shade100,
+                    onSelected: (val) => setModalState(() => selectedType = 'both'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text('Icon:', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 100,
+                child: GridView.builder(
+                  scrollDirection: Axis.horizontal,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 1, mainAxisSpacing: 8, childAspectRatio: 1),
+                  itemCount: _availableIcons.length,
+                  itemBuilder: (context, index) {
+                    final iconData = _availableIcons[index];
+                    final isSelected = iconData['name'] == selectedIcon;
+                    return GestureDetector(
+                      onTap: () => setModalState(() => selectedIcon = iconData['name']),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isSelected ? Colors.blue.shade100 : Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: isSelected ? Colors.blue.shade700 : Colors.transparent, width: 2),
+                        ),
+                        child: Icon(iconData['icon'], color: isSelected ? Colors.blue.shade700 : Colors.grey.shade600, size: 28),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Warna:', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 50,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _availableColors.length,
+                  itemBuilder: (context, index) {
+                    final color = _availableColors[index];
+                    final isSelected = color == selectedColor;
+                    return GestureDetector(
+                      onTap: () => setModalState(() => selectedColor = color),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          color: Color(color),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: isSelected ? Colors.white : Colors.transparent, width: 3),
+                          boxShadow: isSelected ? [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))] : [],
+                        ),
+                        child: isSelected ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                onPressed: () {
+                  final name = nameController.text.trim();
+                  if (name.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama kategori wajib diisi'), backgroundColor: Colors.red));
+                    return;
+                  }
+                  if (_categories.any((c) => c.name.toLowerCase() == name.toLowerCase())) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kategori sudah ada'), backgroundColor: Colors.red));
+                    return;
+                  }
+                  
+                  final newCategory = CategoryModel(
+                    id: _uuid.v4(),
+                    userId: widget.userId,
+                    name: name,
+                    icon: selectedIcon,
+                    color: selectedColor,
+                    type: selectedType,
+                    sortOrder: _categories.length,
+                  );
+                  
+                  setState(() => _categories.add(newCategory));
+                  widget.onAddCategory(newCategory);
+                  Navigator.pop(context);
+                },
+                child: const Text('Simpan Kategori', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showEditCategoryModal(BuildContext context, CategoryModel category) {
+    final nameController = TextEditingController(text: category.name);
+    String selectedIcon = category.icon;
+    int selectedColor = category.color;
+    String selectedType = category.type;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Edit Kategori', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Nama Kategori', border: OutlineInputBorder())),
+              const SizedBox(height: 16),
+              Text('Tipe:', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('Pengeluaran'),
+                    selected: selectedType == 'expense',
+                    selectedColor: Colors.red.shade100,
+                    onSelected: (val) => setModalState(() => selectedType = 'expense'),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Pemasukan'),
+                    selected: selectedType == 'income',
+                    selectedColor: Colors.green.shade100,
+                    onSelected: (val) => setModalState(() => selectedType = 'income'),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Keduanya'),
+                    selected: selectedType == 'both',
+                    selectedColor: Colors.blue.shade100,
+                    onSelected: (val) => setModalState(() => selectedType = 'both'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text('Icon:', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 100,
+                child: GridView.builder(
+                  scrollDirection: Axis.horizontal,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 1, mainAxisSpacing: 8, childAspectRatio: 1),
+                  itemCount: _availableIcons.length,
+                  itemBuilder: (context, index) {
+                    final iconData = _availableIcons[index];
+                    final isSelected = iconData['name'] == selectedIcon;
+                    return GestureDetector(
+                      onTap: () => setModalState(() => selectedIcon = iconData['name']),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isSelected ? Colors.blue.shade100 : Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: isSelected ? Colors.blue.shade700 : Colors.transparent, width: 2),
+                        ),
+                        child: Icon(iconData['icon'], color: isSelected ? Colors.blue.shade700 : Colors.grey.shade600, size: 28),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text('Warna:', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 50,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _availableColors.length,
+                  itemBuilder: (context, index) {
+                    final color = _availableColors[index];
+                    final isSelected = color == selectedColor;
+                    return GestureDetector(
+                      onTap: () => setModalState(() => selectedColor = color),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          color: Color(color),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: isSelected ? Colors.white : Colors.transparent, width: 3),
+                          boxShadow: isSelected ? [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))] : [],
+                        ),
+                        child: isSelected ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () {
+                        setState(() => _categories.removeWhere((c) => c.id == category.id));
+                        widget.onDeleteCategory(category.id);
+                        Navigator.pop(context);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: BorderSide(color: Colors.red.shade700),
+                        foregroundColor: Colors.red.shade700,
+                      ),
+                      child: const Text('Hapus'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                      onPressed: () {
+                        final name = nameController.text.trim();
+                        if (name.isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama kategori wajib diisi'), backgroundColor: Colors.red));
+                          return;
+                        }
+                        if (_categories.any((c) => c.id != category.id && c.name.toLowerCase() == name.toLowerCase())) {
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kategori sudah ada'), backgroundColor: Colors.red));
+                          return;
+                        }
+                        
+                        final updatedCategory = CategoryModel(
+                          id: category.id,
+                          userId: category.userId,
+                          name: name,
+                          icon: selectedIcon,
+                          color: selectedColor,
+                          type: selectedType,
+                          sortOrder: category.sortOrder,
+                        );
+                        
+                        setState(() {
+                          final idx = _categories.indexWhere((c) => c.id == category.id);
+                          if (idx != -1) _categories[idx] = updatedCategory;
+                        });
+                        widget.onUpdateCategory(updatedCategory);
+                        Navigator.pop(context);
+                      },
+                      child: const Text('Simpan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _getIconData(String iconName) {
+    switch (iconName) {
+      case 'restaurant': return Icons.restaurant;
+      case 'directions_bus': return Icons.directions_bus;
+      case 'shopping_bag': return Icons.shopping_bag;
+      case 'attach_money': return Icons.attach_money;
+      case 'receipt': return Icons.receipt;
+      case 'movie': return Icons.movie;
+      case 'trending_up': return Icons.trending_up;
+      case 'local_hospital': return Icons.local_hospital;
+      case 'school': return Icons.school;
+      case 'category': return Icons.category;
+      case 'coffee': return Icons.coffee;
+      case 'local_gas_station': return Icons.local_gas_station;
+      case 'flight': return Icons.flight;
+      case 'hotel': return Icons.hotel;
+      case 'shopping_cart': return Icons.shopping_cart;
+      case 'account_balance': return Icons.account_balance;
+      case 'savings': return Icons.savings;
+      case 'credit_card': return Icons.credit_card;
+      case 'payments': return Icons.payments;
+      case 'wallet': return Icons.wallet;
+      default: return Icons.category;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kelola Kategori', style: TextStyle(fontWeight: FontWeight.bold))),
+      body: _categories.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.category, size: 64, color: Colors.grey.shade400),
+                  const SizedBox(height: 16),
+                  Text('Belum ada kategori', style: TextStyle(fontSize: 18, color: Colors.grey.shade600)),
+                  const SizedBox(height: 8),
+                  Text('Tambah kategori untuk mengorganisir transaksi', style: TextStyle(color: Colors.grey.shade500)),
+                ],
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: _categories.map((cat) {
+                final isIncome = cat.type == 'income';
+                final isExpense = cat.type == 'expense';
+                final isBoth = cat.type == 'both';
+                
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  child: InkWell(
+                    onTap: () => _showEditCategoryModal(context, cat),
+                    borderRadius: BorderRadius.circular(16),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: Color(cat.color).withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(_getIconData(cat.icon), color: Color(cat.color), size: 26),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                const SizedBox(height: 4),
+                                Wrap(
+                                  spacing: 6,
+                                  children: [
+                                    if (isExpense)
+                                      Chip(
+                                        label: const Text('Pengeluaran', style: TextStyle(fontSize: 10)),
+                                        backgroundColor: Colors.red.shade50,
+                                        labelStyle: TextStyle(color: Colors.red.shade700),
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    if (isIncome)
+                                      Chip(
+                                        label: const Text('Pemasukan', style: TextStyle(fontSize: 10)),
+                                        backgroundColor: Colors.green.shade50,
+                                        labelStyle: TextStyle(color: Colors.green.shade700),
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    if (isBoth)
+                                      Chip(
+                                        label: const Text('Keduanya', style: TextStyle(fontSize: 10)),
+                                        backgroundColor: Colors.blue.shade50,
+                                        labelStyle: TextStyle(color: Colors.blue.shade700),
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right, color: Colors.grey.shade400),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: Colors.blue.shade700,
+        foregroundColor: Colors.white,
+        onPressed: () => _showAddCategoryModal(context),
+        icon: const Icon(Icons.add),
+        label: const Text('Kategori Baru'),
+      ),
+    );
+  }
 }
 
 // 4. Tab Fitur Lainnya (Tabungan, Tagihan, Utang)
