@@ -923,8 +923,25 @@ class _MainDashboardState extends State<MainDashboard> {
           } catch (_) {}
           _saveAllData();
         },
-        onAddCategory: (cat) {
-          setState(() => _categories.add(cat));
+        onAddCategory: (dynamic cat) {
+          CategoryModel categoryModel;
+          if (cat is String) {
+            // Legacy support: create CategoryModel from string name
+            categoryModel = CategoryModel(
+              id: _uuid.v4(),
+              userId: _currentUserId,
+              name: cat,
+              icon: 'category',
+              color: 0xFF757575,
+              type: 'expense',
+              sortOrder: _categories.length,
+            );
+          } else if (cat is CategoryModel) {
+            categoryModel = cat;
+          } else {
+            return;
+          }
+          setState(() => _categories.add(categoryModel));
           _saveAllData();
         },
         onUpdateCategory: (cat) {
@@ -1321,7 +1338,7 @@ class HomeDashboardTab extends StatelessWidget {
               style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
               onPressed: () {
                 final cat = catController.text.trim();
-                if (cat.isNotEmpty && !categories.contains(cat)) {
+                if (cat.isNotEmpty && !categories.any((c) => c.name.toLowerCase() == cat.toLowerCase())) {
                   onAddCategory(cat);
                   Navigator.pop(context);
                 }
