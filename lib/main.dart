@@ -580,16 +580,11 @@ class _MainDashboardState extends State<MainDashboard> {
   int _currentIndex = 0;
   List<Wallet> _wallets = [];
   List<TransactionModel> _transactions = [];
-  List<Budget> _budgets = [
-    Budget(period: 'Harian', limit: 100000),
-    Budget(period: 'Bulanan', limit: 3000000),
-    Budget(period: 'Tahunan', limit: 36000000),
-  ];
+  List<Budget> _budgets = [];
   List<SavingGoal> _savings = [];
   List<Bill> _bills = [];
   List<Debt> _debts = [];
   List<CategoryModel> _categories = [];
-  List<Budget> _budgets = [];
 
   final currencyFormatter = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
 
@@ -1193,6 +1188,8 @@ class HomeDashboardTab extends StatelessWidget {
   final Function(Wallet) onAddWallet;
   final Function(String) onDeleteWallet;
   final Function(String) onAddCategory;
+  final Function(CategoryModel) onUpdateCategory;
+  final Function(String) onDeleteCategory;
   final List<Budget> budgets;
 
   const HomeDashboardTab({
@@ -1208,6 +1205,8 @@ class HomeDashboardTab extends StatelessWidget {
     required this.onAddWallet,
     required this.onDeleteWallet,
     required this.onAddCategory,
+    required this.onUpdateCategory,
+    required this.onDeleteCategory,
     required this.budgets,
   });
 
