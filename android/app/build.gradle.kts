@@ -7,12 +7,14 @@ plugins {
 
 android {
     namespace = "com.motrich.app.motrich"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 35
     ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Enable core library desugaring for flutter_local_notifications
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -32,6 +34,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode()
         versionName = flutter.versionName()
+        // Enable multidex for desugaring
+        multiDexEnabled = true
     }
 
     buildTypes {
@@ -48,6 +52,11 @@ android {
             }
         }
     }
+}
+
+dependencies {
+    // Core library desugaring for flutter_local_notifications
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 }
 
 flutter {
