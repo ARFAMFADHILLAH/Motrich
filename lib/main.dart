@@ -437,7 +437,7 @@ class WelcomeScreen extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.account_balance_wallet, size: 80, color: Colors.white),
+            Icon(Icons.account_balance_wallet, size: 80, color: Colors.white),
             const SizedBox(height: 20),
             const Text('Motrich Manager', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white), textAlign: TextAlign.center),
             const SizedBox(height: 8),
@@ -1687,7 +1687,7 @@ class HomeDashboardTab extends StatelessWidget {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    icon: const Icon(Icons.edit, size: 20),
+                    icon: Icon(Icons.edit, size: 20),
                     label: const Text('Edit'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1703,7 +1703,7 @@ class HomeDashboardTab extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton.icon(
-                    icon: const Icon(Icons.delete, size: 20),
+                    icon: Icon(Icons.delete, size: 20),
                     label: const Text('Hapus'),
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
@@ -1876,7 +1876,7 @@ class HomeDashboardTab extends StatelessWidget {
         actions: [
           IconButton(icon: Icon(themeNotifier.isDarkMode ? Icons.light_mode : Icons.dark_mode), onPressed: () => themeNotifier.toggleTheme()),
           IconButton(
-            icon: const Icon(Icons.logout),
+            icon: Icon(Icons.logout),
             onPressed: () async {
               try {
                 await Supabase.instance.client.auth.signOut();
@@ -1915,7 +1915,7 @@ class HomeDashboardTab extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(children: [
-                      const Icon(Icons.arrow_downward, color: Colors.greenAccent, size: 18),
+                      Icon(Icons.arrow_downward, color: Colors.greenAccent, size: 18),
                       const SizedBox(width: 4),
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const Text('Masuk', style: TextStyle(color: Colors.white70, fontSize: 10)),
@@ -1923,7 +1923,7 @@ class HomeDashboardTab extends StatelessWidget {
                       ]),
                     ]),
                     Row(children: [
-                      const Icon(Icons.arrow_upward, color: Colors.redAccent, size: 18),
+                      Icon(Icons.arrow_upward, color: Colors.redAccent, size: 18),
                       const SizedBox(width: 4),
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const Text('Keluar', style: TextStyle(color: Colors.white70, fontSize: 10)),
@@ -1989,8 +1989,8 @@ class HomeDashboardTab extends StatelessWidget {
               const Text('Dompet & Rekening', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               Row(
                 children: [
-                  TextButton.icon(onPressed: () => _showAddCategoryModal(context), icon: const Icon(Icons.category, size: 14), label: const Text('Kategori')),
-                  TextButton.icon(onPressed: () => _showAddWalletModal(context), icon: const Icon(Icons.add, size: 14), label: const Text('Dompet')),
+                  TextButton.icon(onPressed: () => _showAddCategoryModal(context), icon: Icon(Icons.category, size: 14), label: const Text('Kategori')),
+                  TextButton.icon(onPressed: () => _showAddWalletModal(context), icon: Icon(Icons.add, size: 14), label: const Text('Dompet')),
                 ],
               ),
             ],
@@ -2022,7 +2022,7 @@ class HomeDashboardTab extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Expanded(child: Text(w.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13), overflow: TextOverflow.ellipsis)),
-                                InkWell(onTap: () => onDeleteWallet(w.id), child: const Icon(Icons.close, size: 14, color: Colors.grey)),
+                                InkWell(onTap: () => onDeleteWallet(w.id), child: Icon(Icons.close, size: 14, color: Colors.grey)),
                               ],
                             ),
                             const SizedBox(height: 4),
@@ -2078,7 +2078,7 @@ class HomeDashboardTab extends StatelessWidget {
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         onPressed: () => _showAddModal(context),
-        icon: const Icon(Icons.add),
+        icon: Icon(Icons.add),
         label: const Text('Transaksi'),
       ),
     );
@@ -2517,7 +2517,7 @@ class _BudgetTabState extends State<BudgetTab> {
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         onPressed: () => _showAddBudgetModal(context),
-        icon: const Icon(Icons.add),
+        icon: Icon(Icons.add),
         label: const Text('Budget Baru'),
       ),
     );
@@ -2771,7 +2771,7 @@ class _CategoryTabState extends State<CategoryTab> {
                           border: Border.all(color: isSelected ? Colors.white : Colors.transparent, width: 3),
                           boxShadow: isSelected ? [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))] : [],
                         ),
-                        child: isSelected ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
+                        child: isSelected ? Icon(Icons.check, color: Colors.white, size: 20) : null,
                       ),
                     );
                   },
@@ -2911,7 +2911,7 @@ class _CategoryTabState extends State<CategoryTab> {
                           border: Border.all(color: isSelected ? Colors.white : Colors.transparent, width: 3),
                           boxShadow: isSelected ? [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))] : [],
                         ),
-                        child: isSelected ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
+                        child: isSelected ? Icon(Icons.check, color: Colors.white, size: 20) : null,
                       ),
                     );
                   },
@@ -3077,7 +3077,7 @@ class _CategoryTabState extends State<CategoryTab> {
                                     if (isBoth)
                                       Chip(
                                         label: const Text('Keduanya', style: TextStyle(fontSize: 10)),
-                                        backgroundColor: Theme.of(context).colorScheme.primary.shade50,
+                                        backgroundColor: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.4),
                                         labelStyle: TextStyle(color: Theme.of(context).colorScheme.primary),
                                         padding: EdgeInsets.zero,
                                         visualDensity: VisualDensity.compact,
@@ -3099,7 +3099,7 @@ class _CategoryTabState extends State<CategoryTab> {
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         onPressed: () => _showAddCategoryModal(context),
-        icon: const Icon(Icons.add),
+        icon: Icon(Icons.add),
         label: const Text('Kategori Baru'),
       ),
     );
@@ -3148,7 +3148,7 @@ class MoreModulesTab extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('🎯 Target Tabungan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              TextButton.icon(onPressed: () => _showAddSavingModal(context), icon: const Icon(Icons.add, size: 16), label: const Text('Tambah')),
+              TextButton.icon(onPressed: () => _showAddSavingModal(context), icon: Icon(Icons.add, size: 16), label: const Text('Tambah')),
             ],
           ),
           const SizedBox(height: 8),
@@ -3167,13 +3167,13 @@ class MoreModulesTab extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.add_circle, color: Theme.of(context).colorScheme.primary),
+                                icon: Icon(Icons.add_circle, color: Theme.of(context).colorScheme.primary),
                                 onPressed: () {
                                   s.currentAmount += 100000;
                                   onUpdate();
                                 },
                               ),
-                              IconButton(icon: const Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => onDeleteSaving(s.id)),
+                              IconButton(icon: Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => onDeleteSaving(s.id)),
                             ],
                           ),
                         ),
@@ -3184,7 +3184,7 @@ class MoreModulesTab extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('💡 Pengingat Tagihan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              TextButton.icon(onPressed: () => _showAddBillModal(context), icon: const Icon(Icons.add, size: 16), label: const Text('Tambah')),
+              TextButton.icon(onPressed: () => _showAddBillModal(context), icon: Icon(Icons.add, size: 16), label: const Text('Tambah')),
             ],
           ),
           const SizedBox(height: 8),
@@ -3209,7 +3209,7 @@ class MoreModulesTab extends StatelessWidget {
                                   onUpdate();
                                 },
                               ),
-                              IconButton(icon: const Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => onDeleteBill(bill.id)),
+                              IconButton(icon: Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => onDeleteBill(bill.id)),
                             ],
                           ),
                         ),
@@ -3220,7 +3220,7 @@ class MoreModulesTab extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('🤝 Utang & Piutang', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              TextButton.icon(onPressed: () => _showAddDebtModal(context), icon: const Icon(Icons.add, size: 16), label: const Text('Tambah')),
+              TextButton.icon(onPressed: () => _showAddDebtModal(context), icon: Icon(Icons.add, size: 16), label: const Text('Tambah')),
             ],
           ),
           const SizedBox(height: 8),
@@ -3246,7 +3246,7 @@ class MoreModulesTab extends StatelessWidget {
                                   onUpdate();
                                 },
                               ),
-                              IconButton(icon: const Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => onDeleteDebt(d.id)),
+                              IconButton(icon: Icon(Icons.delete_outline, color: Colors.grey), onPressed: () => onDeleteDebt(d.id)),
                             ],
                           ),
                         ),
@@ -3329,7 +3329,7 @@ class MoreModulesTab extends StatelessWidget {
               ListTile(
                 title: const Text('Jatuh Tempo'),
                 subtitle: Text(DateFormat('dd MMM yyyy', 'id_ID').format(dueDate)),
-                trailing: const Icon(Icons.calendar_today),
+                trailing: Icon(Icons.calendar_today),
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: context,
@@ -3499,7 +3499,7 @@ class ProfileTab extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: isGuest ? Colors.orange.shade800 : Theme.of(context).colorScheme.primary.shade800,
+                          color: isGuest ? Colors.orange.shade800 : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -3522,7 +3522,7 @@ class ProfileTab extends StatelessWidget {
                           onPressed: () {
                             Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
                           },
-                          icon: const Icon(Icons.cloud_upload),
+                          icon: Icon(Icons.cloud_upload),
                           label: const Text('Masuk / Daftar ke Cloud', style: TextStyle(fontWeight: FontWeight.bold)),
                         )
                       else
@@ -3534,7 +3534,7 @@ class ProfileTab extends StatelessWidget {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           onPressed: onLogout,
-                          icon: const Icon(Icons.logout),
+                          icon: Icon(Icons.logout),
                           label: const Text('Keluar (Logout)', style: TextStyle(fontWeight: FontWeight.bold)),
                         ),
                     ],
@@ -3554,17 +3554,17 @@ class ProfileTab extends StatelessWidget {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
-                        child: const Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
+                        child: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
                       ),
                       title: const Text('Versi Aplikasi'),
-                      trailing: const Text('v1.0.0+1', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                      trailing: Text('v1.0.0+1', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                     ),
                     const Divider(height: 1),
                     ListTile(
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(color: Colors.green.shade100, borderRadius: BorderRadius.circular(10)),
-                        child: const Icon(Icons.copyright, color: Colors.green),
+                        child: Icon(Icons.copyright, color: Colors.green),
                       ),
                       title: const Text('Copyright'),
                       subtitle: const Text('© 2026 Motrich Manager. All rights reserved.'),
@@ -3574,7 +3574,7 @@ class ProfileTab extends StatelessWidget {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(color: Colors.purple.shade100, borderRadius: BorderRadius.circular(10)),
-                        child: const Icon(Icons.security, color: Colors.purple),
+                        child: Icon(Icons.security, color: Colors.purple),
                       ),
                       title: const Text('Keamanan Data'),
                       subtitle: Text(isGuest
@@ -3586,7 +3586,7 @@ class ProfileTab extends StatelessWidget {
                       leading: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(color: Colors.orange.shade100, borderRadius: BorderRadius.circular(10)),
-                        child: const Icon(Icons.sync, color: Colors.orange),
+                        child: Icon(Icons.sync, color: Colors.orange),
                       ),
                       title: const Text('Mode Penyimpanan'),
                       subtitle: Text(isGuest ? 'Lokal (Offline-First)' : 'Cloud (Supabase) + Cache Lokal'),
@@ -3645,7 +3645,7 @@ class ProfileTab extends StatelessWidget {
                                         : [],
                                   ),
                                   child: isSelected
-                                      ? const Icon(Icons.check, color: Colors.white, size: 28)
+                                      ? Icon(Icons.check, color: Colors.white, size: 28)
                                       : null,
                                 ),
                               );
@@ -3685,7 +3685,7 @@ class ProfileTab extends StatelessWidget {
                 Center(
                   child: TextButton.icon(
                     onPressed: onSwitchToGuest,
-                    icon: const Icon(Icons.person_outline, color: Colors.orange),
+                    icon: Icon(Icons.person_outline, color: Colors.orange),
                     label: const Text('Beralih ke Mode Tamu', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.w600)),
                   ),
                 ),
@@ -3757,7 +3757,7 @@ class HelpTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
                   gradient: LinearGradient(
-                    colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary.shade400],
+                    colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary.withOpacity(0.7)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -3765,7 +3765,7 @@ class HelpTab extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.auto_awesome, size: 48, color: Colors.white),
+                    Icon(Icons.auto_awesome, size: 48, color: Colors.white),
                     const SizedBox(height: 16),
                     const Text('Selamat Datang di Motrich!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
                     const SizedBox(height: 8),
@@ -3842,7 +3842,7 @@ class HelpTab extends StatelessWidget {
             Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               child: ExpansionTile(
-                leading: const Icon(Icons.question_answer, color: Theme.of(context).colorScheme.primary),
+                leading: Icon(Icons.question_answer, color: Theme.of(context).colorScheme.primary),
                 title: const Text('Pertanyaan Umum (FAQ)', style: TextStyle(fontWeight: FontWeight.bold)),
                 children: [
                   _buildFaqItem('Apakah data saya aman?', 'Ya. Mode Cloud menggunakan Supabase dengan Row Level Security — hanya Anda yang bisa akses data milik Anda. Mode Tamu data di HP Anda saja.'),
@@ -3876,7 +3876,7 @@ class HelpTab extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ExpansionTile(
         initiallyExpanded: false,
-        leading: const Icon(Icons.arrow_right, color: Theme.of(context).colorScheme.primary),
+        leading: Icon(Icons.arrow_right, color: Theme.of(context).colorScheme.primary),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
         children: steps.map((step) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
