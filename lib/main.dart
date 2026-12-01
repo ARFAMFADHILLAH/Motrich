@@ -372,20 +372,20 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                         width: 120,
                         height: 120,
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade700,
+                          color: Theme.of(context).colorScheme.primary,
                           borderRadius: BorderRadius.circular(30),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.blue.withOpacity(0.4),
+                              color: Theme.of(context).colorScheme.primary.withOpacity(0.4),
                               blurRadius: 30,
                               spreadRadius: 5,
                             ),
                           ],
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.account_balance_wallet,
                           size: 60,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       ).animate().scale(duration: 800.ms, curve: Curves.elasticOut).fadeIn(duration: 600.ms),
                       const SizedBox(height: 24),
@@ -422,12 +422,13 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       body: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [Colors.blue.shade900, Colors.blue.shade600],
+            colors: [cs.primaryContainer, cs.primary],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
@@ -443,7 +444,7 @@ class WelcomeScreen extends StatelessWidget {
             const Text('Pencatat Keuangan Pribadi dengan Kendali Penuh', style: TextStyle(fontSize: 14, color: Colors.white70), textAlign: TextAlign.center),
             const SizedBox(height: 40),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.blue.shade800, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: cs.onSurface, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               onPressed: () {
                 Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
               },
@@ -808,7 +809,7 @@ class _MainDashboardState extends State<MainDashboard> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            Icon(Icons.system_update_alt, color: Colors.blue.shade700),
+            Icon(Icons.system_update_alt, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             const Text('Update Tersedia'),
           ],
@@ -820,7 +821,7 @@ class _MainDashboardState extends State<MainDashboard> {
             child: const Text('Nanti'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             onPressed: () async {
               Navigator.pop(context);
               await launchUrl(Uri.parse(apkUrl), mode: LaunchMode.externalApplication);
@@ -1325,6 +1326,7 @@ class _AnimatedBottomNavBarState extends State<AnimatedBottomNavBar> with Single
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).colorScheme.primary;
     final destinations = [
       {'icon': Icons.dashboard_outlined, 'selectedIcon': Icons.dashboard, 'label': 'Utama'},
       {'icon': Icons.bar_chart_outlined, 'selectedIcon': Icons.bar_chart, 'label': 'Laporan'},
@@ -1343,7 +1345,7 @@ class _AnimatedBottomNavBarState extends State<AnimatedBottomNavBar> with Single
           onDestinationSelected: widget.onTap,
           height: 70,
           backgroundColor: isDark ? const Color(0xFF1F1F1F) : Colors.white,
-          indicatorColor: Colors.blue.withOpacity(0.15),
+          indicatorColor: primaryColor.withOpacity(0.15),
           labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           animationDuration: const Duration(milliseconds: 300),
           destinations: List.generate(destinations.length, (index) {
@@ -1354,14 +1356,14 @@ class _AnimatedBottomNavBarState extends State<AnimatedBottomNavBar> with Single
                 curve: Curves.easeOutBack,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.blue.withOpacity(0.15) : Colors.transparent,
+                  color: isSelected ? primaryColor.withOpacity(0.15) : Colors.transparent,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(
                   isSelected
                       ? destinations[index]['selectedIcon'] as IconData
                       : destinations[index]['icon'] as IconData,
-                  color: isSelected ? Colors.blue.shade700 : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                  color: isSelected ? primaryColor : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
                   size: isSelected ? 28 : 24,
                 ),
               ),
@@ -1370,12 +1372,12 @@ class _AnimatedBottomNavBarState extends State<AnimatedBottomNavBar> with Single
                 curve: Curves.easeOutBack,
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.blue.withOpacity(0.15),
+                  color: primaryColor.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Icon(
                   destinations[index]['selectedIcon'] as IconData,
-                  color: Colors.blue.shade700,
+                  color: primaryColor,
                   size: 28,
                 ),
               ),
@@ -1689,8 +1691,8 @@ class HomeDashboardTab extends StatelessWidget {
                     label: const Text('Edit'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(color: Colors.blue.shade700),
-                      foregroundColor: Colors.blue.shade700,
+                      side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                      foregroundColor: Theme.of(context).colorScheme.primary,
                     ),
                     onPressed: () {
                       Navigator.pop(context);
@@ -1895,9 +1897,12 @@ class HomeDashboardTab extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [Colors.blue.shade900, Colors.blue.shade600]),
+              gradient: LinearGradient(colors: [
+                Theme.of(context).colorScheme.primaryContainer,
+                Theme.of(context).colorScheme.primary,
+              ]),
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [BoxShadow(color: Colors.blue.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
+              boxShadow: [BoxShadow(color: Theme.of(context).colorScheme.primary.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1945,12 +1950,12 @@ class HomeDashboardTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade100,
+                  color: Theme.of(context).colorScheme.primaryContainer,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   _getTimeIcon(),
-                  color: Colors.blue.shade700,
+                  color: Theme.of(context).colorScheme.primary,
                   size: 28,
                 ),
               ),
@@ -2008,7 +2013,7 @@ class HomeDashboardTab extends StatelessWidget {
                         width: 160,
                         margin: const EdgeInsets.only(right: 12),
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.blue.withOpacity(0.3))),
+                        decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.3))),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -2021,7 +2026,7 @@ class HomeDashboardTab extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: 4),
-                            Text(currencyFormatter.format(w.balance), style: TextStyle(color: Colors.blue.shade700, fontWeight: FontWeight.bold, fontSize: 14)),
+                            Text(currencyFormatter.format(w.balance), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 14)),
                             const SizedBox(height: 2),
                             Text(w.type, style: TextStyle(color: Colors.grey.shade500, fontSize: 10)),
                           ],
@@ -2070,7 +2075,7 @@ class HomeDashboardTab extends StatelessWidget {
       ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.blue.shade700,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         onPressed: () => _showAddModal(context),
         icon: const Icon(Icons.add),
@@ -2132,7 +2137,7 @@ class _ReportTabState extends State<ReportTab> {
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.blue.withOpacity(0.3))),
+            decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.3))),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -2487,11 +2492,11 @@ class _BudgetTabState extends State<BudgetTab> {
                                 child: Text(_getBudgetTitle(b), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                               ),
                               Text('${widget.currencyFormatter.format(spent)} / ${widget.currencyFormatter.format(b.limit)}', 
-                                style: TextStyle(fontWeight: FontWeight.bold, color: isOver ? Colors.red : Colors.blue.shade700)),
+                                style: TextStyle(fontWeight: FontWeight.bold, color: isOver ? Colors.red : Theme.of(context).colorScheme.primary)),
                             ],
                           ),
                           const SizedBox(height: 12),
-                          LinearProgressIndicator(value: progress, color: isOver ? Colors.red : Colors.blue, backgroundColor: Colors.grey.shade300, minHeight: 8),
+                          LinearProgressIndicator(value: progress, color: isOver ? Colors.red : Theme.of(context).colorScheme.primary, backgroundColor: Colors.grey.shade300, minHeight: 8),
                           const SizedBox(height: 8),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2509,7 +2514,7 @@ class _BudgetTabState extends State<BudgetTab> {
               }).toList(),
             ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.blue.shade700,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         onPressed: () => _showAddBudgetModal(context),
         icon: const Icon(Icons.add),
@@ -2712,7 +2717,7 @@ class _CategoryTabState extends State<CategoryTab> {
                   ChoiceChip(
                     label: const Text('Keduanya'),
                     selected: selectedType == 'both',
-                    selectedColor: Colors.blue.shade100,
+                    selectedColor: Theme.of(context).colorScheme.primaryContainer,
                     onSelected: (val) => setModalState(() => selectedType = 'both'),
                   ),
                 ],
@@ -2733,11 +2738,11 @@ class _CategoryTabState extends State<CategoryTab> {
                       onTap: () => setModalState(() => selectedIcon = iconData['name']),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: isSelected ? Colors.blue.shade100 : Colors.grey.shade100,
+                          color: isSelected ? Theme.of(context).colorScheme.primaryContainer : Colors.grey.shade100,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: isSelected ? Colors.blue.shade700 : Colors.transparent, width: 2),
+                          border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 2),
                         ),
-                        child: Icon(iconData['icon'], color: isSelected ? Colors.blue.shade700 : Colors.grey.shade600, size: 28),
+                        child: Icon(iconData['icon'], color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey.shade600, size: 28),
                       ),
                     );
                   },
@@ -2852,7 +2857,7 @@ class _CategoryTabState extends State<CategoryTab> {
                   ChoiceChip(
                     label: const Text('Keduanya'),
                     selected: selectedType == 'both',
-                    selectedColor: Colors.blue.shade100,
+                    selectedColor: Theme.of(context).colorScheme.primaryContainer,
                     onSelected: (val) => setModalState(() => selectedType = 'both'),
                   ),
                 ],
@@ -2873,11 +2878,11 @@ class _CategoryTabState extends State<CategoryTab> {
                       onTap: () => setModalState(() => selectedIcon = iconData['name']),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: isSelected ? Colors.blue.shade100 : Colors.grey.shade100,
+                          color: isSelected ? Theme.of(context).colorScheme.primaryContainer : Colors.grey.shade100,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: isSelected ? Colors.blue.shade700 : Colors.transparent, width: 2),
+                          border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 2),
                         ),
-                        child: Icon(iconData['icon'], color: isSelected ? Colors.blue.shade700 : Colors.grey.shade600, size: 28),
+                        child: Icon(iconData['icon'], color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey.shade600, size: 28),
                       ),
                     );
                   },
@@ -3072,8 +3077,8 @@ class _CategoryTabState extends State<CategoryTab> {
                                     if (isBoth)
                                       Chip(
                                         label: const Text('Keduanya', style: TextStyle(fontSize: 10)),
-                                        backgroundColor: Colors.blue.shade50,
-                                        labelStyle: TextStyle(color: Colors.blue.shade700),
+                                        backgroundColor: Theme.of(context).colorScheme.primary.shade50,
+                                        labelStyle: TextStyle(color: Theme.of(context).colorScheme.primary),
                                         padding: EdgeInsets.zero,
                                         visualDensity: VisualDensity.compact,
                                       ),
@@ -3091,7 +3096,7 @@ class _CategoryTabState extends State<CategoryTab> {
               }).toList(),
             ),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.blue.shade700,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         onPressed: () => _showAddCategoryModal(context),
         icon: const Icon(Icons.add),
@@ -3162,7 +3167,7 @@ class MoreModulesTab extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.add_circle, color: Colors.blue),
+                                icon: const Icon(Icons.add_circle, color: Theme.of(context).colorScheme.primary),
                                 onPressed: () {
                                   s.currentAmount += 100000;
                                   onUpdate();
@@ -3481,11 +3486,11 @@ class ProfileTab extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 40,
-                        backgroundColor: isGuest ? Colors.orange.shade100 : Colors.blue.shade100,
+                        backgroundColor: isGuest ? Colors.orange.shade100 : Theme.of(context).colorScheme.primaryContainer,
                         child: Icon(
                           isGuest ? Icons.person_outline : Icons.account_circle,
                           size: 48,
-                          color: isGuest ? Colors.orange.shade700 : Colors.blue.shade700,
+                          color: isGuest ? Colors.orange.shade700 : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -3494,7 +3499,7 @@ class ProfileTab extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
-                          color: isGuest ? Colors.orange.shade800 : Colors.blue.shade800,
+                          color: isGuest ? Colors.orange.shade800 : Theme.of(context).colorScheme.primary.shade800,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -3509,7 +3514,7 @@ class ProfileTab extends StatelessWidget {
                       if (isGuest)
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue.shade700,
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -3548,11 +3553,11 @@ class ProfileTab extends StatelessWidget {
                     ListTile(
                       leading: Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Colors.blue.shade100, borderRadius: BorderRadius.circular(10)),
-                        child: const Icon(Icons.info_outline, color: Colors.blue),
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primaryContainer, borderRadius: BorderRadius.circular(10)),
+                        child: const Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
                       ),
                       title: const Text('Versi Aplikasi'),
-                      trailing: const Text('v1.0.0+1', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
+                      trailing: const Text('v1.0.0+1', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                     ),
                     const Divider(height: 1),
                     ListTile(
@@ -3665,7 +3670,7 @@ class ProfileTab extends StatelessWidget {
                 mainAxisSpacing: 12,
                 childAspectRatio: 1.3,
                 children: [
-                  _buildStatCard(context, 'Dompet', wallets.length.toString(), Icons.account_balance_wallet, Colors.blue),
+                  _buildStatCard(context, 'Dompet', wallets.length.toString(), Icons.account_balance_wallet, Theme.of(context).colorScheme.primary),
                   _buildStatCard(context, 'Transaksi', transactions.length.toString(), Icons.receipt_long, Colors.green),
                   _buildStatCard(context, 'Tabungan', savings.length.toString(), Icons.savings, Colors.purple),
                   _buildStatCard(context, 'Tagihan', bills.length.toString(), Icons.notifications_active, Colors.orange),
@@ -3752,7 +3757,7 @@ class HelpTab extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
                   gradient: LinearGradient(
-                    colors: [Colors.blue.shade600, Colors.blue.shade400],
+                    colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary.shade400],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
@@ -3837,7 +3842,7 @@ class HelpTab extends StatelessWidget {
             Card(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               child: ExpansionTile(
-                leading: const Icon(Icons.question_answer, color: Colors.blue),
+                leading: const Icon(Icons.question_answer, color: Theme.of(context).colorScheme.primary),
                 title: const Text('Pertanyaan Umum (FAQ)', style: TextStyle(fontWeight: FontWeight.bold)),
                 children: [
                   _buildFaqItem('Apakah data saya aman?', 'Ya. Mode Cloud menggunakan Supabase dengan Row Level Security — hanya Anda yang bisa akses data milik Anda. Mode Tamu data di HP Anda saja.'),
@@ -3871,7 +3876,7 @@ class HelpTab extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ExpansionTile(
         initiallyExpanded: false,
-        leading: const Icon(Icons.arrow_right, color: Colors.blue),
+        leading: const Icon(Icons.arrow_right, color: Theme.of(context).colorScheme.primary),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
         children: steps.map((step) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
