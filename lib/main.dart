@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:lottie/lottie.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase_auth;
 
@@ -772,7 +773,7 @@ class _MainDashboardState extends State<MainDashboard> {
           orElse: () => null,
         )?['browser_download_url'] as String?;
         
-        if (apkUrl != null && _isNewerVersion(latestTag)) {
+        if (apkUrl != null && await _isNewerVersion(latestTag)) {
           if (mounted) {
             _showUpdateDialog(apkUrl, latestTag);
           }
@@ -783,10 +784,10 @@ class _MainDashboardState extends State<MainDashboard> {
     }
   }
 
-  bool _isNewerVersion(String latestTag) {
+  Future<bool> _isNewerVersion(String latestTag) async {
     try {
-      // Current version from pubspec.yaml
-      const currentVersion = '1.0.1';
+      final packageInfo = await PackageInfo.fromPlatform();
+      final currentVersion = packageInfo.version;
       final latest = latestTag.replaceAll('v', '');
       
       final currentParts = currentVersion.split('.').map(int.parse).toList();
@@ -802,10 +803,16 @@ class _MainDashboardState extends State<MainDashboard> {
     }
   }
 
-  void _showUpdateDialog(String apkUrl, String version) {
+  void _showUpdateDialog(String apkUrl, String version) async {
+    final prefs = await SharedPreferences.getInstance();
+    final lastDismissed = prefs.getString('last_dismissed_version') ?? '';
+    
+    // Don't show if already dismissed for this version
+    if (lastDismissed == version) return;
+
     showDialog(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: true,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
@@ -818,7 +825,11 @@ class _MainDashboardState extends State<MainDashboard> {
         content: Text('Versi baru $version sudah tersedia. Unduh dan install update terbaru sekarang?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () async {
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setString('last_dismissed_version', version);
+              if (context.mounted) Navigator.pop(context);
+            },
             child: const Text('Nanti'),
           ),
           ElevatedButton(
@@ -1303,7 +1314,7 @@ class ResponsiveBottomNavBar extends StatefulWidget {
 }
 
 class _ResponsiveBottomNavBarState extends State<ResponsiveBottomNavBar> 
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late AnimationController _controller;
   late AnimationController _bounceController;
   int _tappedIndex = -1;
@@ -2379,16 +2390,24 @@ class _ReportTabState extends State<ReportTab> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'Harian', label: Text('Hari')),
-                ButtonSegment(value: 'Mingguan', label: Text('Minggu')),
-                ButtonSegment(value: 'Bulanan', label: Text('Bulan')),
-                ButtonSegment(value: 'Tahunan', label: Text('Tahun')),
-              ],
-              selected: {_period},
-              onSelectionChanged: (val) => setState(() => _period = val.first),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'Harian', label: Text('Hari')),
+                  ButtonSegment(value: 'Mingguan', label: Text('Minggu')),
+                  ButtonSegment(value: 'Bulanan', label: Text('Bulan')),
+                  ButtonSegment(value: 'Tahunan', label: Text('Tahun')),
+                ],
+                selected: {_period},
+                onSelectionChanged: (val) => setState(() => _period = val.first),
+                multiSelectionEnabled: false,
+                style: ButtonStyle(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
             ),
           ),
           Container(
@@ -3815,13 +3834,14 @@ class ProfileTab extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Account Status Card
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
+              Center(
+                child: Card(
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
                       CircleAvatar(
                         radius: 40,
                         backgroundColor: isGuest ? Colors.orange.shade100 : Theme.of(context).colorScheme.primaryContainer,
@@ -3878,6 +3898,7 @@ class ProfileTab extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
               ),
               const SizedBox(height: 20),
 
