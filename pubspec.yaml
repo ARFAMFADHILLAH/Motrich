@@ -35,6 +35,9 @@ flutter:
     - assets/icon/logo.svg
     - assets/audio/welcome.mp3
     - assets/audio/notifikasi.mp3
+    - assets/animations/bell_ring.json
+    - assets/animations/plus_bounce.json
+    - assets/animations/empty_wallet.json
 
 flutter_icons:
   android: true

@@ -12,6 +12,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:http/http.dart' as http;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:lottie/lottie.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart' as supabase_auth;
 
@@ -1274,15 +1275,233 @@ class _MainDashboardState extends State<MainDashboard> {
         },
         child: pages[_currentIndex],
       ),
-      bottomNavigationBar: AnimatedBottomNavBar(
+      bottomNavigationBar: ResponsiveBottomNavBar(
         currentIndex: _currentIndex,
         onTap: (val) => setState(() => _currentIndex = val),
+        notificationCount: _bills.where((b) => !b.isPaid).length + 
+                         _debts.where((d) => !d.isSettled).length,
       ),
     );
   }
 }
 
-// Animated Bottom Navigation Bar
+// Responsive Bottom Navigation Bar with Morphing + Bounce Animation
+class ResponsiveBottomNavBar extends StatefulWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+  final int notificationCount;
+
+  const ResponsiveBottomNavBar({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    this.notificationCount = 0,
+  });
+
+  @override
+  State<ResponsiveBottomNavBar> createState() => _ResponsiveBottomNavBarState();
+}
+
+class _ResponsiveBottomNavBarState extends State<ResponsiveBottomNavBar> 
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late AnimationController _bounceController;
+  int _tappedIndex = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 400),
+      vsync: this,
+    );
+    _bounceController = AnimationController(
+      duration: const Duration(milliseconds: 400),
+      vsync: this,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant ResponsiveBottomNavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  void _handleTap(int index) {
+    if (index == widget.currentIndex) return;
+    
+    // Trigger bounce animation
+    _tappedIndex = index;
+    _bounceController.forward(from: 0).then((_) {
+      _tappedIndex = -1;
+      widget.onTap(index);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _bounceController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final cs = Theme.of(context).colorScheme;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        
+        // Determine responsive configuration based on screen width
+        bool isCompact = width < 400;
+        bool isMedium = width >= 400 && width < 600;
+        bool isWide = width >= 600;
+
+        // Define destinations with both full and short labels
+        final destinations = [
+          {'icon': Icons.dashboard_outlined, 'selectedIcon': Icons.dashboard, 
+           'label': 'Utama', 'shortLabel': 'Utama'},
+          {'icon': Icons.bar_chart_outlined, 'selectedIcon': Icons.bar_chart, 
+           'label': 'Laporan', 'shortLabel': 'Lapor'},
+          {'icon': Icons.pie_chart_outline, 'selectedIcon': Icons.pie_chart, 
+           'label': 'Budget', 'shortLabel': 'Budget'},
+          {'icon': Icons.category_outlined, 'selectedIcon': Icons.category, 
+           'label': 'Kategori', 'shortLabel': 'Kat'},
+          {'icon': Icons.folder_open_outlined, 'selectedIcon': Icons.folder, 
+           'label': 'Fitur Lain', 'shortLabel': 'Lain'},
+          {'icon': Icons.person_outline, 'selectedIcon': Icons.person, 
+           'label': 'Profil', 'shortLabel': 'Profil'},
+          {'icon': Icons.help_outline, 'selectedIcon': Icons.help, 
+           'label': 'Panduan', 'shortLabel': 'Bantuan'},
+        ];
+
+        // Determine label based on screen width
+        String getLabel(int index) {
+          if (isWide) return destinations[index]['label'] as String;
+          if (isMedium) return destinations[index]['shortLabel'] as String;
+          return ''; // Icon only for compact screens
+        }
+
+        // Responsive height and padding
+        final navHeight = isCompact ? 60.0 : (isMedium ? 65.0 : 70.0);
+        final iconSize = isCompact ? 22.0 : (isMedium ? 24.0 : 26.0);
+        final selectedIconSize = isCompact ? 26.0 : (isMedium ? 28.0 : 30.0);
+        final fontSize = isCompact ? 9.0 : (isMedium ? 10.0 : 11.0);
+        final horizontalPadding = isCompact ? 4.0 : (isMedium ? 6.0 : 8.0);
+        final verticalPadding = isCompact ? 4.0 : (isMedium ? 5.0 : 6.0);
+
+        return AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            return NavigationBar(
+              selectedIndex: widget.currentIndex,
+              onDestinationSelected: _handleTap,
+              height: navHeight,
+              backgroundColor: isDark ? const Color(0xFF1F1F1F) : Colors.white,
+              indicatorColor: Colors.transparent,
+              labelBehavior: isCompact 
+                  ? NavigationDestinationLabelBehavior.alwaysHide
+                  : NavigationDestinationLabelBehavior.alwaysShow,
+              animationDuration: const Duration(milliseconds: 300),
+              destinations: List.generate(destinations.length, (index) {
+                final isSelected = index == widget.currentIndex;
+                final isTapped = _tappedIndex == index && !isSelected;
+                
+                return NavigationDestination(
+                  icon: _buildIcon(
+                    context: context,
+                    icon: destinations[index]['icon'] as IconData,
+                    selectedIcon: destinations[index]['selectedIcon'] as IconData,
+                    isSelected: isSelected,
+                    isTapped: isTapped,
+                    bounceAnimation: _bounceController,
+                    index: index,
+                    tappedIndex: _tappedIndex,
+                    isDark: isDark,
+                    primaryColor: primaryColor,
+                    iconSize: iconSize,
+                    selectedIconSize: selectedIconSize,
+                    padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: verticalPadding),
+                  ),
+                  label: getLabel(index),
+                );
+              }),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildIcon({
+    required BuildContext context,
+    required IconData icon,
+    required IconData selectedIcon,
+    required bool isSelected,
+    required bool isTapped,
+    required AnimationController bounceAnimation,
+    required int index,
+    required int tappedIndex,
+    required bool isDark,
+    required Color primaryColor,
+    required double iconSize,
+    required double selectedIconSize,
+    required EdgeInsetsGeometry padding,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final iconColor = isSelected ? primaryColor : (isDark ? Colors.grey.shade400 : Colors.grey.shade600);
+    final backgroundColor = isSelected ? primaryColor.withOpacity(0.15) : Colors.transparent;
+    
+    return AnimatedBuilder(
+      animation: Listenable.merge([_controller, bounceAnimation]),
+      builder: (context, child) {
+        double scale = 1.0;
+        if (tappedIndex == index) {
+          scale = 1.0 + (0.3 * bounceAnimation.value * (1 - bounceAnimation.value) * 4);
+        } else if (isSelected) {
+          scale = 1.0 + (0.1 * _controller.value);
+        }
+        
+        return AnimatedScale(
+          scale: scale,
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.elasticOut,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return ScaleTransition(
+                scale: animation,
+                child: FadeTransition(opacity: animation, child: child),
+              );
+            },
+            child: AnimatedContainer(
+              key: ValueKey(isSelected ? 'selected_$index' : 'unselected_$index'),
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutBack,
+              padding: padding,
+              decoration: BoxDecoration(
+                color: backgroundColor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(
+                isSelected ? selectedIcon : icon,
+                color: iconColor,
+                size: isSelected ? selectedIconSize : iconSize,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// Keep old AnimatedBottomNavBar for backward compatibility (can be removed later)
 class AnimatedBottomNavBar extends StatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -2000,7 +2219,25 @@ class HomeDashboardTab extends StatelessWidget {
               ? Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade300)),
-                  child: const Center(child: Text('Belum ada dompet/rekening. Klik "Dompet" untuk tambah.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Lottie.asset(
+                          'assets/animations/empty_wallet.json',
+                          width: 120,
+                          height: 120,
+                          repeat: true,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Belum ada dompet/rekening.\nKlik "Dompet" untuk tambah.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
               : SizedBox(
                   height: 100,
@@ -2041,7 +2278,27 @@ class HomeDashboardTab extends StatelessWidget {
           const Text('Transaksi Terbaru', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
           transactions.isEmpty
-              ? const Center(child: Padding(padding: EdgeInsets.all(30), child: Text('Belum ada transaksi.', style: TextStyle(color: Colors.grey))))
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(30),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Lottie.asset(
+                          'assets/animations/empty_wallet.json',
+                          width: 150,
+                          height: 150,
+                          repeat: true,
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'Belum ada transaksi.',
+                          style: TextStyle(color: Colors.grey, fontSize: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
               : ListView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -2193,13 +2450,21 @@ class BudgetTab extends StatefulWidget {
   State<BudgetTab> createState() => _BudgetTabState();
 }
 
-class _BudgetTabState extends State<BudgetTab> {
+class _BudgetTabState extends State<BudgetTab> with SingleTickerProviderStateMixin {
   late List<Budget> _budgets;
+  late AnimationController _fabController;
 
   @override
   void initState() {
     super.initState();
     _budgets = List.from(widget.budgets);
+    _fabController = AnimationController(vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _fabController.dispose();
+    super.dispose();
   }
 
   @override
@@ -2458,7 +2723,12 @@ class _BudgetTabState extends State<BudgetTab> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.account_balance_wallet, size: 64, color: Colors.grey.shade400),
+                  Lottie.asset(
+                    'assets/animations/empty_wallet.json',
+                    width: 120,
+                    height: 120,
+                    repeat: true,
+                  ),
                   const SizedBox(height: 16),
                   Text('Belum ada budget', style: TextStyle(fontSize: 18, color: Colors.grey.shade600)),
                   const SizedBox(height: 8),
@@ -2517,7 +2787,16 @@ class _BudgetTabState extends State<BudgetTab> {
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         onPressed: () => _showAddBudgetModal(context),
-        icon: Icon(Icons.add),
+        icon: Lottie.asset(
+          'assets/animations/plus_bounce.json',
+          width: 24,
+          height: 24,
+          repeat: false,
+          controller: _fabController,
+          onLoaded: (composition) {
+            _fabController.duration = composition.duration;
+          },
+        ),
         label: const Text('Budget Baru'),
       ),
     );
@@ -3014,7 +3293,12 @@ class _CategoryTabState extends State<CategoryTab> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.category, size: 64, color: Colors.grey.shade400),
+                  Lottie.asset(
+                    'assets/animations/empty_wallet.json',
+                    width: 120,
+                    height: 120,
+                    repeat: true,
+                  ),
                   const SizedBox(height: 16),
                   Text('Belum ada kategori', style: TextStyle(fontSize: 18, color: Colors.grey.shade600)),
                   const SizedBox(height: 8),
@@ -3156,7 +3440,25 @@ class MoreModulesTab extends StatelessWidget {
               ? Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade300)),
-                  child: const Center(child: Text('Belum ada target tabungan.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Lottie.asset(
+                          'assets/animations/empty_wallet.json',
+                          width: 100,
+                          height: 100,
+                          repeat: true,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Belum ada target tabungan.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
               : Column(
                   children: savings.map((s) => Card(
@@ -3192,7 +3494,25 @@ class MoreModulesTab extends StatelessWidget {
               ? Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade300)),
-                  child: const Center(child: Text('Belum ada tagihan.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Lottie.asset(
+                          'assets/animations/empty_wallet.json',
+                          width: 100,
+                          height: 100,
+                          repeat: true,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Belum ada tagihan.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
               : Column(
                   children: bills.map((bill) => Card(
@@ -3228,7 +3548,25 @@ class MoreModulesTab extends StatelessWidget {
               ? Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade300)),
-                  child: const Center(child: Text('Belum ada utang/piutang.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Lottie.asset(
+                          'assets/animations/empty_wallet.json',
+                          width: 100,
+                          height: 100,
+                          repeat: true,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Belum ada utang/piutang.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
               : Column(
                   children: debts.map((d) => Card(
