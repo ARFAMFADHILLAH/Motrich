@@ -167,6 +167,10 @@ class ThemeNotifier extends ChangeNotifier {
   bool _isDarkMode = false;
   bool get isDarkMode => _isDarkMode;
 
+  int _seedColorValue = 0xFF2196F3; // Default Blue
+  int get seedColorValue => _seedColorValue;
+  Color get seedColor => Color(_seedColorValue);
+
   ThemeNotifier() {
     _loadTheme();
   }
@@ -178,10 +182,22 @@ class ThemeNotifier extends ChangeNotifier {
     await prefs.setBool('isDarkMode', _isDarkMode);
   }
 
+  void setSeedColor(Color color) {
+    _seedColorValue = color.value;
+    notifyListeners();
+    _saveSeedColor();
+  }
+
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
     _isDarkMode = prefs.getBool('isDarkMode') ?? false;
+    _seedColorValue = prefs.getInt('seedColor') ?? 0xFF2196F3;
     notifyListeners();
+  }
+
+  Future<void> _saveSeedColor() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('seedColor', _seedColorValue);
   }
 }
 
@@ -196,17 +212,18 @@ class MotrichApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: themeNotifier,
       builder: (context, _) {
+        final seedColor = themeNotifier.seedColor;
         return MaterialApp(
           title: 'Motrich Manager',
           themeMode: themeNotifier.isDarkMode ? ThemeMode.dark : ThemeMode.light,
           theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, primary: Colors.blue.shade700),
+            colorScheme: ColorScheme.fromSeed(seedColor: seedColor, primary: seedColor),
             useMaterial3: true,
             scaffoldBackgroundColor: Colors.grey.shade100,
-            appBarTheme: const AppBarTheme(backgroundColor: Colors.blue, foregroundColor: Colors.white, elevation: 0),
+            appBarTheme: AppBarTheme(backgroundColor: seedColor, foregroundColor: Colors.white, elevation: 0),
           ),
           darkTheme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: Brightness.dark, primary: Colors.blue.shade300),
+            colorScheme: ColorScheme.fromSeed(seedColor: seedColor, brightness: Brightness.dark, primary: seedColor),
             useMaterial3: true,
             scaffoldBackgroundColor: const Color(0xFF121212),
             appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF1F1F1F), foregroundColor: Colors.white, elevation: 0),
@@ -3570,6 +3587,69 @@ class ProfileTab extends StatelessWidget {
                       subtitle: Text(isGuest ? 'Lokal (Offline-First)' : 'Cloud (Supabase) + Cache Lokal'),
                     ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Theme Color Picker
+              const Text('Tema Warna', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Pilih warna tema aplikasi', style: TextStyle(fontSize: 14, color: Colors.grey)),
+                      const SizedBox(height: 16),
+                      AnimatedBuilder(
+                        animation: themeNotifier,
+                        builder: (context, _) {
+                          final themeColors = [
+                            {'name': 'Biru', 'color': 0xFF2196F3},
+                            {'name': 'Hijau', 'color': 0xFF4CAF50},
+                            {'name': 'Pink', 'color': 0xFFE91E63},
+                            {'name': 'Kuning', 'color': 0xFFFFC107},
+                            {'name': 'Ungu', 'color': 0xFF9C27B0},
+                            {'name': 'Orange', 'color': 0xFFFF9800},
+                            {'name': 'Merah', 'color': 0xFFF44336},
+                            {'name': 'Teal', 'color': 0xFF009688},
+                          ];
+                          return Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: themeColors.map((t) {
+                              final color = Color(t['color'] as int);
+                              final isSelected = themeNotifier.seedColorValue == t['color'];
+                              return GestureDetector(
+                                onTap: () => themeNotifier.setSeedColor(color),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  width: 56,
+                                  height: 56,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isSelected ? Colors.white : Colors.transparent,
+                                      width: 4,
+                                    ),
+                                    boxShadow: isSelected
+                                        ? [BoxShadow(color: color.withOpacity(0.5), blurRadius: 8, spreadRadius: 2)]
+                                        : [],
+                                  ),
+                                  child: isSelected
+                                      ? const Icon(Icons.check, color: Colors.white, size: 28)
+                                      : null,
+                                ),
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
