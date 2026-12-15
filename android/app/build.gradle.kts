@@ -43,17 +43,6 @@ android {
             }
         }
     }
-
-    // Custom APK output naming for AGP 9+
-    androidComponents {
-        onVariants { variant ->
-            if (variant.buildType.name == "release") {
-                variant.outputs.all { output ->
-                    output.outputFileName = "motrich-${flutter.versionName}.apk"
-                }
-            }
-        }
-    }
 }
 
 dependencies {

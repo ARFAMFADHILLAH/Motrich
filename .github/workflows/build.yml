@@ -33,6 +33,10 @@ jobs:
       - name: Build Release APK
         run: flutter build apk --release --android-skip-build-dependency-validation
 
+      - name: Rename APK
+        run: |
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/motrich-${{ github.ref_name }}.apk
+
       - name: Create GitHub Release & Upload APK
         uses: softprops/action-gh-release@v2
         with:
