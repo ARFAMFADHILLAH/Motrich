@@ -50,6 +50,11 @@ android {
                 checkReleaseBuilds = false
                 abortOnError = false
             }
+            
+            // Custom APK output name: motrich-v1.0.1.apk
+            tasks.withType<com.android.build.gradle.tasks.PackageApplication> {
+                outputFileName.set("motrich-${project.versionName}.apk")
+            }
         }
     }
 }
